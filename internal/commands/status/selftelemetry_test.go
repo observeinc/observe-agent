@@ -27,6 +27,9 @@ import (
 // exportPaths are the path suffixes the agent exports logs, traces and metrics to.
 var exportPaths = []string{"/v1/logs", "/v1/traces", "/v1/prometheus"}
 
+// testClient bounds every call the test makes to the agent.
+var testClient = &http.Client{Timeout: 10 * time.Second}
+
 // sink stands in for the Observe collection endpoint. While rejecting it answers 400, which the
 // exporters treat as a permanent failure, so the send_failed counters get recorded.
 type sink struct {
@@ -107,7 +110,7 @@ func forwardSample(t *testing.T, httpPort int) {
 		"/v1/metrics": fmt.Sprintf(otlpMetrics, now),
 		"/v1/traces":  fmt.Sprintf(otlpTraces, now-int64(time.Millisecond), now),
 	} {
-		resp, err := http.Post(forward+path, "application/json", strings.NewReader(body))
+		resp, err := testClient.Post(forward+path, "application/json", strings.NewReader(body))
 		require.NoError(t, err)
 		_ = resp.Body.Close()
 		require.Equal(t, http.StatusOK, resp.StatusCode, "forwarding %s", path)
@@ -157,7 +160,8 @@ host_monitoring:
   enabled: false
 self_monitoring:
   enabled: false
-`, server.URL, healthPort, metricsPort, level, httpPort, grpcPort)
+agent_local_file_path: %s
+`, server.URL, healthPort, metricsPort, level, httpPort, grpcPort, filepath.Join(dir, "agent_local_data.json"))
 	configPath := filepath.Join(dir, "observe-agent.yaml")
 	require.NoError(t, os.WriteFile(configPath, []byte(agentConfig), 0o600))
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "filestorage"), 0o755))
@@ -169,7 +173,6 @@ self_monitoring:
 	agent.Env = append(os.Environ(),
 		"FILESTORAGE_PATH="+filepath.Join(dir, "filestorage"),
 		"OBSERVE_AGENT_CONFIG_PATH="+configPath,
-		"OBSERVE_AGENT_INSTANCE_ID=self-telemetry-contract",
 		"OTEL_LOG_LEVEL=info",
 	)
 	agent.Stdout, agent.Stderr = &agentOutput, &agentOutput
@@ -187,6 +190,8 @@ self_monitoring:
 		s, err := GetAgentStatusFromHealthcheck(healthURL, "/status")
 		return err == nil && s == Running
 	}, 60*time.Second, 500*time.Millisecond, "agent never reported healthy")
+	require.FileExists(t, filepath.Join(dir, "agent_local_data.json"),
+		"the agent must keep its local data in the test's temp dir, not the host's")
 
 	// Fail one round of exports so the send_failed counters exist, then let the next succeed.
 	backend.setRejecting(true)
@@ -249,7 +254,7 @@ self_monitoring:
 }
 
 func scrapeMetricNames(url string) (map[string]bool, error) {
-	resp, err := http.Get(url)
+	resp, err := testClient.Get(url)
 	if err != nil {
 		return nil, err
 	}

@@ -103,14 +103,17 @@ func TestGetAgentMetricsFromEndpoint(t *testing.T) {
 			defer server.Close()
 
 			agentMets, err := GetAgentMetricsFromEndpoint(server.URL)
-			if err != nil {
-				t.Error(err)
-			}
-			if tt.want != nil {
-				if *agentMets != *tt.want {
-					t.Errorf("Expected %#v, got %#v", tt.want, agentMets)
+			if tt.want == nil {
+				if err == nil {
+					t.Errorf("Expected an error for HTTP %d, got %#v", tt.responseCode, agentMets)
 				}
-
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if *agentMets != *tt.want {
+				t.Errorf("Expected %#v, got %#v", tt.want, agentMets)
 			}
 		})
 	}

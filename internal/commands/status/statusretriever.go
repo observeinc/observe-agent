@@ -213,8 +213,12 @@ func GetAgentMetricsFromEndpoint(baseURL string) (*AgentMetrics, error) {
 		return nil, err
 	}
 	resp, err := c.Do(req)
-	if err != nil || resp.StatusCode != 200 {
+	if err != nil {
 		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s returned %s", URL, resp.Status)
 	}
 	parser := expfmt.NewTextParser(model.UTF8Validation)
 	mf, err := parser.TextToMetricFamilies(resp.Body)
