@@ -39,7 +39,7 @@ docker-image:
 
 ## test: Runs Go tests across all packages
 go-test: build
-	go list -f '{{.Dir}}' -m | xargs go test -v ./...
+	go list -f '{{.Dir}}' -m | OBSERVE_AGENT_TEST_BINARY=$(CURDIR)/observe-agent xargs go test -v ./...
 	
 ## release: Releases current tag through goreleaser
 release-snapshot:
