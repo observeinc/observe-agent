@@ -2,6 +2,9 @@ package buildcheck
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -65,6 +68,21 @@ func goJSON(t *testing.T, dir string, out any, args ...string) {
 	require.NoError(t, json.Unmarshal(raw, out), "go %v", args)
 }
 
+// trackInputs reads the files and environment that the go child processes consult. go test keys
+// a cached result only on what the test process itself reads, so without this a cached pass
+// could outlive an edit to go.work or a go.mod.
+func trackInputs(t *testing.T, root string, files ...string) {
+	for _, f := range files {
+		_, err := os.ReadFile(filepath.Join(root, f))
+		if !errors.Is(err, fs.ErrNotExist) {
+			require.NoError(t, err)
+		}
+	}
+	for _, name := range []string{"GOFLAGS", "GOWORK"} {
+		_ = os.Getenv(name)
+	}
+}
+
 // workspaceReplaces returns every replace in go.work and in each workspace module's go.mod whose
 // left side is not itself a workspace module.
 func workspaceReplaces(t *testing.T, root string) []sourcedReplace {
@@ -73,15 +91,18 @@ func workspaceReplaces(t *testing.T, root string) []sourcedReplace {
 
 	files := map[string]editJSON{"go.work": work}
 	workspaceModules := map[string]bool{}
+	inputs := []string{"go.work", filepath.Join("vendor", "modules.txt")}
 	for _, use := range work.Use {
 		rel := filepath.Join(use.DiskPath, "go.mod")
 		var mod editJSON
 		goJSON(t, root, &mod, "mod", "edit", "-json", rel)
 		files[rel] = mod
+		inputs = append(inputs, rel)
 		if mod.Module != nil {
 			workspaceModules[mod.Module.Path] = true
 		}
 	}
+	trackInputs(t, root, inputs...)
 
 	var replaces []sourcedReplace
 	for file, parsed := range files {
@@ -104,8 +125,9 @@ func workspaceReplaces(t *testing.T, root string) []sourcedReplace {
 // TestReplacesApply fails when a collector upgrade leaves a replace directive inert or pinning
 // a module below what the build needs. A replace whose left side names a version (the
 // patches/ modules, the prometheus CVE pin) only applies while the build selects exactly that
-// version, so after a bump it silently stops applying. An unversioned replace keeps applying,
-// but can hold a module below the version the new dependencies require.
+// version, so after a bump it silently stops applying. An unversioned replace of a module with
+// another version of itself keeps applying, but can hold it below the version the new
+// dependencies require.
 func TestReplacesApply(t *testing.T) {
 	root := repoRoot(t)
 	for _, r := range workspaceReplaces(t, root) {
@@ -120,10 +142,11 @@ func TestReplacesApply(t *testing.T) {
 						"(a CVE pin, a patches/ fix) is resolved at that version.",
 					r.file, r.Old, r.New, mod.Version)
 			}
-			if r.New.Version != "" {
+			if r.Old.Version == "" && r.New.Path == r.Old.Path && r.New.Version != "" {
 				require.Falsef(t, semver.Compare(r.New.Version, mod.Version) < 0,
 					"%s: `replace %s => %s` holds the module below %s, the version the build "+
-						"requires. Raise the replacement or drop it.",
+						"requires. Raise the replacement or drop it; for a deliberate downgrade, "+
+						"name the replaced version on the left side.",
 					r.file, r.Old, r.New, mod.Version)
 			}
 		})
