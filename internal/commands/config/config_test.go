@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type PackageType string
@@ -195,7 +196,7 @@ func runValidateTest(t *testing.T, test snapshotTest) {
 	// Run the test
 	ctx := logger.WithCtx(context.Background(), logger.GetNop())
 	col, err := observecol.GetOtelCollector(ctx)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	err = col.DryRun(ctx)
 	assert.NoError(t, err)
 }
