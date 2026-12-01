@@ -31,7 +31,35 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.inputs.branch }}
+      # The Docker configs read host metrics from the host's root filesystem mounted at /hostfs,
+      # and Test_ValidateOtelConfig needs that path to exist.
+      - name: Provide the /hostfs mount that the Docker configs expect
+        run: sudo ln -s / /hostfs
       - name: Test
         run: make go-test
       - name: Test changelog scripts
         run: make test-scripts
+
+  # The bundled configs differ per OS and only validate on their own OS; the job above covers
+  # Linux and Docker.
+  validate-configs:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      # Keep the LF line endings that the release build embeds in the config templates.
+      - name: Disable CRLF conversion
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.branch }}
+      - name: Install Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Validate the bundled configs
+        run: go test ./internal/commands/config/ -run Test_ValidateOtelConfig -count=1 -v

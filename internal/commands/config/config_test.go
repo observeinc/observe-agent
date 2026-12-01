@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type PackageType string
@@ -139,10 +140,11 @@ var allSnapshotTests = []snapshotTest{
 	},
 }
 
-// This test cannot be run in our CI since some of the OTel components validate file paths
-// which are not set up in our CI environment (ex checking that the file storage dir exists).
+// Test_ValidateOtelConfig builds every bundled config with the real component factories, so a
+// config key that an upstream release removed or now rejects fails here instead of at startup.
+// Each config validates only on its own OS: the unit test workflow runs the Linux and Docker
+// configs in `make go-test`, and the macOS and Windows configs on their own runners.
 func Test_ValidateOtelConfig(t *testing.T) {
-	t.Skip("Unskip to validate otel configs")
 	for _, test := range allSnapshotTests {
 		// Skip environments that don't match the current OS; some OTel component behavior is OS-specific.
 		switch test.packageType {
@@ -160,18 +162,41 @@ func Test_ValidateOtelConfig(t *testing.T) {
 			}
 		}
 		t.Run(test.outputPath, func(t *testing.T) {
+			if test.packageType == Docker {
+				requireDockerRootPath(t)
+			}
 			runValidateTest(t, test)
 		})
 	}
 }
 
+// dockerRootPath is the hostmetrics root_path the Docker configs set; validation stats it.
+const dockerRootPath = "/hostfs"
+
+// requireDockerRootPath skips a Docker config when /hostfs is missing, as on most dev machines.
+// On GitHub Actions it fails instead, so the workflow step that creates /hostfs cannot be
+// dropped without notice.
+func requireDockerRootPath(t *testing.T) {
+	if _, err := os.Stat(dockerRootPath); err == nil {
+		return
+	}
+	msg := "validating the Docker configs needs " + dockerRootPath + " (their hostmetrics " +
+		"root_path); create it with: sudo ln -s / " + dockerRootPath
+	if os.Getenv("GITHUB_ACTIONS") == "true" {
+		t.Fatal(msg)
+	}
+	t.Skip(msg)
+}
+
 func runValidateTest(t *testing.T, test snapshotTest) {
 	setupConfig(t, test)
+	// The file_storage extension requires its directory to exist.
+	t.Setenv("FILESTORAGE_PATH", t.TempDir())
 
 	// Run the test
 	ctx := logger.WithCtx(context.Background(), logger.GetNop())
 	col, err := observecol.GetOtelCollector(ctx)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	err = col.DryRun(ctx)
 	assert.NoError(t, err)
 }
