@@ -37,11 +37,20 @@ jobs:
         run: sudo ln -s / /hostfs
       - name: Test
         run: make go-test
+        env:
+          GOLDEN_OUT_DIR: ${{ runner.temp }}/goldens
+      - name: Upload the regenerated goldens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldens-${{ runner.os }}
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: ignore
       - name: Test changelog scripts
         run: make test-scripts
 
-  # The bundled configs differ per OS and only validate on their own OS; the job above covers
-  # Linux and Docker.
+  # The bundled configs differ per OS, so their validation and print-config goldens run on their
+  # own OS; the job above covers Linux and Docker.
   validate-configs:
     strategy:
       fail-fast: false
@@ -61,5 +70,14 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Validate the bundled configs
-        run: go test ./internal/commands/config/ -run Test_ValidateOtelConfig -count=1 -v
+      - name: Validate and snapshot the bundled configs
+        run: go test ./internal/commands/config/ ./observecol/ -run "Test_ValidateOtelConfig|TestPrintConfigSnapshot|TestComponentsSnapshot" -count=1 -v
+        env:
+          GOLDEN_OUT_DIR: ${{ runner.temp }}/goldens
+      - name: Upload the regenerated goldens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldens-${{ runner.os }}
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: ignore
