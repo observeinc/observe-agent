@@ -53,7 +53,7 @@ OBSERVE_TOKEN     = "<DATASTREAM_TOKEN_TO_TEST_OBSERVE_AGENT_WITH>"
 old_version       = "v2.19.2"  # the release test_upgrade installs before upgrading
 ```
 
-CI sets `old_version` through `TF_VAR_old_version`: pull requests and pushes upgrade from the latest release, the nightly run from v2.5.0, and a manual run from its `old_version` input. The run blocks pass it to modules that don't declare it, so Terraform parses the environment value as HCL and it must be quoted: `TF_VAR_old_version='"v2.19.2"'`.
+CI sets `old_version` through `TF_VAR_old_version`: pull requests and pushes upgrade from the latest release their commit includes, the nightly run from v2.5.0, and a manual run from its `old_version` input. The run blocks pass it to modules that don't declare it, so Terraform parses the environment value as HCL and it must be quoted: `TF_VAR_old_version='"v2.19.2"'`.
 
 ## Local Testing (without terraform test)
 
