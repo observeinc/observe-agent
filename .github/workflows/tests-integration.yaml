@@ -8,6 +8,36 @@ on:
         required: false
         default: ""
         type: string
+  # release-candidate.yaml runs this suite on a release candidate's head.
+  workflow_call:
+    inputs:
+      old_version:
+        description: "Release of observe-agent to test the upgrade from, e.g. v2.5.0. Empty: the latest release the commit includes"
+        required: false
+        default: ""
+        type: string
+      ref:
+        description: "Commit to build and test. Empty: the triggering event's commit"
+        required: false
+        default: ""
+        type: string
+    secrets:
+      OBSERVE_URL:
+        required: true
+      OBSERVE_TOKEN:
+        required: true
+      GORELEASER_KEY:
+        required: true
+      SANDBOX_AWS_ROLE_ARN:
+        required: true
+      SANDBOX_SUBNET_ID:
+        required: true
+      SANDBOX_SECURITY_GROUP_ID:
+        required: true
+      SSH_PRIVATE_KEY:
+        required: true
+      SSH_PUBLIC_KEY:
+        required: true
   pull_request:
   push:
     branches:
@@ -15,11 +45,10 @@ on:
   schedule:
     - cron: "0 7 * * *" #Runs at 07:00 UTC Daily
 
-#Special permissions required for OIDC authentication
+# id-token for the AWS role through OIDC. A caller must grant at least these.
 permissions:
   id-token: write
-  contents: write
-  pull-requests: write
+  contents: read
 
 env:
   TF_VAR_name_format: "tf-observe-agent-test-%s"
@@ -42,7 +71,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
@@ -114,8 +145,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.ref }}
           # The release to upgrade from is the latest release tag reachable from the commit.
           fetch-depth: 0
+          persist-credentials: false
       - name: Configure AWS Credentials
         id: aws-creds
         uses: aws-actions/configure-aws-credentials@v4
