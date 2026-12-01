@@ -21,10 +21,10 @@ func DefaultLoggerCtx() context.Context {
 	return logger.WithCtx(context.Background(), logger.Get())
 }
 
-// setHeartbeatConfigs hands the resolved configs to the heartbeat receiver in-process. They must
+// SetHeartbeatConfigs hands the resolved configs to the heartbeat receiver in-process. They must
 // not be put in env vars: child processes (e.g. journalctl) inherit the environment, and a single
 // env string over 128 KiB makes execve fail with E2BIG ("argument list too long").
-func setHeartbeatConfigs(ctx context.Context) error {
+func SetHeartbeatConfigs(ctx context.Context) error {
 	// Clear inherited legacy values so they cannot reach child processes.
 	os.Unsetenv("OBSERVE_AGENT_CONFIG")
 	os.Unsetenv("OBSERVE_AGENT_OTEL_CONFIG")
@@ -66,7 +66,7 @@ collector on the current host.`,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := DefaultLoggerCtx()
-			if err := setHeartbeatConfigs(ctx); err != nil {
+			if err := SetHeartbeatConfigs(ctx); err != nil {
 				logger.FromCtx(ctx).Error("failed to set observe-agent heartbeat configs, attempting to start anyway", zap.Error(err))
 			}
 			col, err := observecol.GetOtelCollector(ctx)
