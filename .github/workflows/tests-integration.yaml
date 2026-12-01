@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       old_version:
-        description: "Release of observe-agent to test the upgrade from, e.g. v2.5.0. Empty: the latest release"
+        description: "Release of observe-agent to test the upgrade from, e.g. v2.5.0. Empty: the latest release the commit includes"
         required: false
         default: ""
         type: string
@@ -113,6 +113,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          # The release to upgrade from is the latest release tag reachable from the commit.
+          fetch-depth: 0
       - name: Configure AWS Credentials
         id: aws-creds
         uses: aws-actions/configure-aws-credentials@v4
@@ -141,11 +144,11 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # Pull requests and pushes upgrade from the latest release, the nightly run keeps the long
-      # jump from v2.5.0, and a manual run takes its input.
+      # Pull requests and pushes upgrade from the latest release the tested commit includes, the
+      # one its snapshot version builds on; the nightly run keeps the long jump from v2.5.0, and a
+      # manual run takes its input.
       - name: Resolve the release to upgrade from
         env:
-          GH_TOKEN: ${{ github.token }}
           OLD_VERSION_INPUT: ${{ inputs.old_version }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -154,7 +157,7 @@ jobs:
           elif [ "$EVENT_NAME" = schedule ]; then
             old_version=v2.5.0
           else
-            old_version=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            old_version=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
           fi
           if ! [[ "$old_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Not a release version: '$old_version'"
