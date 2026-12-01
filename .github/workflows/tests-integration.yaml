@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       old_version:
-        description: "Old version of observe-agent to test upgrade from (e.g., v2.5.0)"
+        description: "Release of observe-agent to test the upgrade from, e.g. v2.5.0. Empty: the latest release"
         required: false
-        default: "v2.5.0"
+        default: ""
         type: string
   pull_request:
   push:
@@ -27,7 +27,6 @@ env:
   TF_VAR_PRIVATE_KEY_PATH: "./test_key.pem"
   TF_VAR_OBSERVE_URL: ${{secrets.OBSERVE_URL}}
   TF_VAR_OBSERVE_TOKEN: ${{secrets.OBSERVE_TOKEN}}
-  TF_VAR_old_version: ${{ github.event.inputs.old_version || 'v2.5.0' }}
 
 jobs:
   prepare-integration:
@@ -141,6 +140,29 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
+
+      # Pull requests and pushes upgrade from the latest release, the nightly run keeps the long
+      # jump from v2.5.0, and a manual run takes its input.
+      - name: Resolve the release to upgrade from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD_VERSION_INPUT: ${{ inputs.old_version }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ -n "$OLD_VERSION_INPUT" ]; then
+            old_version=$OLD_VERSION_INPUT
+          elif [ "$EVENT_NAME" = schedule ]; then
+            old_version=v2.5.0
+          else
+            old_version=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          if ! [[ "$old_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a release version: '$old_version'"
+            exit 1
+          fi
+          echo "Upgrading from $old_version"
+          # Quoted: the run blocks pass it to modules that don't declare it, so Terraform parses it as HCL.
+          echo "TF_VAR_old_version=\"$old_version\"" >> "$GITHUB_ENV"
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
