@@ -106,7 +106,9 @@ def run_test_linux(remote_host: u.Host, env_vars: dict) -> None:
     result = None
     for _ in range(5):
         try:
-            result = remote_host.run_command_unsafe("sudo cloud-init status --wait --long")
+            result = remote_host.run_command_unsafe(
+                "sudo timeout 1200 cloud-init status --wait --long"
+            )
             break
         except Exception as e:  # The SSH tunnel can drop during the wait.
             print(f"Retrying cloud-init status after: {e}")
@@ -115,7 +117,7 @@ def run_test_linux(remote_host: u.Host, env_vars: dict) -> None:
         raise RuntimeError("❌ Could not read the cloud-init status")
     u.print_remote_result(result)
     # cloud-init exits 1 when a module, such as the user data script, failed, and 2 (from 23.4)
-    # on a recoverable error such as a deprecated config key.
+    # on a recoverable error such as a deprecated config key; timeout exits 124.
     if result.exited not in (0, 2):
         u.print_remote_result(
             remote_host.run_command_unsafe("sudo tail -n 50 /var/log/cloud-init-output.log")
