@@ -15,7 +15,7 @@ allowlist:
       The bundled internal telemetry config still sets service.telemetry.resource
       as an inline map; moving it to resource.attributes is pending.
     until: 2.21.0
-  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics|cgroupruntime)" alias is deprecated'
+  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics|cgroupruntime|windowseventlog)" alias is deprecated'
     reason: >-
       The bundled configs still use deprecated component type aliases. Renaming
       the bundled components changes the IDs that user overrides merge against,
