@@ -32,9 +32,9 @@ Some rules keep that verdict honest:
 
 - **Every event decides again.** Pushes, label changes, edits and base
   changes all run the workflow, because GitHub shows the newest run's
-  checks. A run on a head whose suite already passed reuses that result
-  instead of running the suite again; the reusing run's suite jobs show as
-  skipped.
+  checks. A run on a head whose suite jobs all passed in an earlier run
+  reuses that result instead of running the suite again; the reusing run's
+  suite jobs show as skipped.
 - **Only a new push cancels a run.** Any other event waits for the running
   suite on the same head.
 - **The gate fails closed.** If `release-candidate-decide` fails, the gate
