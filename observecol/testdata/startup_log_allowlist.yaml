@@ -1,0 +1,28 @@
+# Warnings and errors the agent may log while it starts, up to the collector's
+# "Everything is ready" line. The startup log guard fails on every other line at
+# warn level or above: TestStartupLogGuard runs the built agent, and the
+# integration suite's test_start checks each installed service.
+#
+# Each entry has:
+#   pattern: a regular expression found anywhere in the line. Go and Python both
+#            read it, so keep to syntax they share.
+#   reason:  why the line is accepted for now.
+#   until:   optional agent version from which the entry fails the guard, so the
+#            cause has to be fixed and the entry removed by then.
+allowlist:
+  - pattern: 'Using legacy service\.telemetry\.resource inline map format'
+    reason: >-
+      The bundled internal telemetry config still sets service.telemetry.resource
+      as an inline map; moving it to resource.attributes is pending.
+    until: 2.21.0
+  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics)" alias is deprecated'
+    reason: >-
+      The bundled configs still use deprecated component type aliases. Renaming
+      the bundled components changes the IDs that user overrides merge against,
+      so it waits for the converter that maps the legacy IDs.
+    until: 2.21.0
+  - pattern: 'No `root_path` config set when running in docker environment'
+    reason: >-
+      The Linux host config sets no hostmetrics root_path, so the filesystem
+      scraper warns when the agent runs inside a container, as the unit tests do
+      in a container. The Docker configs set root_path.

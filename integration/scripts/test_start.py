@@ -35,6 +35,11 @@ def run_test_windows(remote_host: u.Host, env_vars: dict) -> None:
     remote_host.put_file(
         local_path=ps_installation_script_path, remote_path=home_dir
     )  # Eg: sftp to /C:/Users/Adminstrator/install_windows.ps1
+    # Stop an agent an earlier test started, so the event log after `since` holds only this start.
+    since = remote_host.run_command(
+        "Stop-Service ObserveAgent -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; "
+        "Get-Date -Format 'yyyy-MM-dd HH:mm:ss'"
+    ).stdout.strip()
     # Run start_agent script
     result = remote_host.run_command(start_command)
     u.print_remote_result(result)
@@ -48,6 +53,19 @@ def run_test_windows(remote_host: u.Host, env_vars: dict) -> None:
     agent_status = u.check_status_loop(remote_host, status_command)
     if not agent_status:
         u.die("❌ Error in Observe Agent Status Test ")
+
+    # The service logs to the Application event log under its service name.
+    u.check_startup_log(
+        lambda: remote_host.run_command_unsafe(
+            "Get-EventLog -LogName Application -Source ObserveAgent -After ([datetime]'{}') "
+            "-ErrorAction SilentlyContinue | Sort-Object Index | "
+            "ForEach-Object {{ $_.ReplacementStrings -join ' ' }}".format(since)
+        ).stdout,
+        u.get_agent_version(
+            remote_host,
+            r'Set-Location "${Env:Programfiles}\Observe\observe-agent"; ./observe-agent version',
+        ),
+    )
 
 
 @u.print_test_decorator
@@ -74,6 +92,13 @@ def run_test_docker(remote_host: u.Host, env_vars: dict) -> None:
         u.print_remote_result(result)
         u.die("❌ Error in Observe Agent Status Test ")
 
+    u.check_startup_log(
+        lambda: remote_host.run_command(f"sudo docker logs {container_id} 2>&1").stdout,
+        u.get_agent_version(
+            remote_host, f"sudo docker exec {container_id} ./observe-agent version"
+        ),
+    )
+
 
 @u.print_test_decorator
 def run_test_linux(remote_host: u.Host, env_vars: dict) -> None:
@@ -86,7 +111,9 @@ def run_test_linux(remote_host: u.Host, env_vars: dict) -> None:
 
     """
 
-    start_command = "sudo systemctl enable --now observe-agent"
+    # Restart rather than `enable --now`: an earlier test may have started the agent before
+    # test_configure wrote its config, and the startup log guard needs this start's log.
+    start_command = "sudo systemctl enable observe-agent && sudo systemctl restart observe-agent"
     status_command = "observe-agent status"
 
     # Start Observe Agent
@@ -101,6 +128,16 @@ def run_test_linux(remote_host: u.Host, env_vars: dict) -> None:
             remote_host.run_command_unsafe("timeout 10s sudo observe-agent start")
         )
         u.die("❌ Error in Observe Agent Status Test ")
+
+    invocation = remote_host.run_command(
+        "systemctl show --property InvocationID --value observe-agent"
+    ).stdout.strip()
+    u.check_startup_log(
+        lambda: remote_host.run_command(
+            f"sudo journalctl _SYSTEMD_INVOCATION_ID={invocation} --output cat --no-pager"
+        ).stdout,
+        u.get_agent_version(remote_host, "observe-agent version"),
+    )
 
 
 if __name__ == "__main__":
