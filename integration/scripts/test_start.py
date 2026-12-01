@@ -59,12 +59,18 @@ def run_test_windows(remote_host: u.Host, env_vars: dict) -> None:
         u.die("❌ Error in Observe Agent Status Test ")
 
     # The service logs to the Application event log under its service name.
+    def fetch_event_log() -> str:
+        result = remote_host.run_command_unsafe(
+            "Get-EventLog -LogName Application -Source ObserveAgent -After ([datetime]'{}') | "
+            "Sort-Object Index | ForEach-Object {{ $_.ReplacementStrings -join ' ' }}".format(since)
+        )
+        if not result.stdout.strip():
+            # "No matches found" is expected until the agent logs; anything else is the cause.
+            print(f"Event log query exited {result.exited}: {result.stderr.strip() or '<no stderr>'}")
+        return result.stdout
+
     u.check_startup_log(
-        lambda: remote_host.run_command_unsafe(
-            "Get-EventLog -LogName Application -Source ObserveAgent -After ([datetime]'{}') "
-            "-ErrorAction SilentlyContinue | Sort-Object Index | "
-            "ForEach-Object {{ $_.ReplacementStrings -join ' ' }}".format(since)
-        ).stdout,
+        fetch_event_log,
         u.get_agent_version(
             remote_host,
             r'Set-Location "${Env:Programfiles}\Observe\observe-agent"; ./observe-agent version',
