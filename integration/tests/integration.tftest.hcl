@@ -1,9 +1,7 @@
 //provider "aws" {}
 
-variables {
-  old_version = "v2.5.0"
-}
-
+# var.old_version, the release test_upgrade starts from, has no default here: a value in this
+# file would override TF_VAR_old_version and tfvars files.
 
 run "setup_ec2" {
   module {

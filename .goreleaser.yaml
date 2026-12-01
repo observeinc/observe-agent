@@ -147,6 +147,11 @@ nfpms:
       preremove: "packaging/linux/scripts/preremove.sh"
       postremove: "packaging/linux/scripts/postremove.sh"
 
+# Version a snapshot above the release it follows, as nightlies are, so that rpm and dpkg treat
+# installing it over that release as an upgrade.
+snapshot:
+  version_template: "{{ incpatch .Version }}-SNAPSHOT-{{ .ShortCommit }}"
+
 nightly:
   tag_name: dev-nightly
   publish_release: true
