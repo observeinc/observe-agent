@@ -1,0 +1,446 @@
+name: Release candidate
+
+# Qualifies a pull request as a release candidate. A person with write access adds the
+# release-candidate label, and the suite runs on the pull request's head and on every later push
+# while the label stays. release-candidate-gate is the verdict; docs/release-qualification.md
+# describes the jobs. The job names are read by other tools: keep the release-candidate-decide,
+# release-candidate-static-*, release-candidate-e2e-* and release-candidate-gate scheme.
+on:
+  pull_request:
+    # edited covers a base change, which can change the verdict.
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: release-candidate-${{ github.event.pull_request.number }}
+  # Only a new push cancels. A cancelled run's gate fails on its head, so any other event queues
+  # behind the run on the same head.
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+
+env:
+  LABEL: release-candidate
+  # Keep in step with the e2e-helm-kind job's uses: line.
+  HELM_CHARTS_REF: 8a52a8f7cf2f884066062d0edcd21427104a421a
+
+jobs:
+  decide:
+    name: release-candidate-decide
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # an earlier suite success on the same head
+      issues: read # who added the label
+      pull-requests: read
+    outputs:
+      run_suite: ${{ steps.decide.outputs.run_suite }}
+      verdict: ${{ steps.decide.outputs.verdict }}
+      reason: ${{ steps.decide.outputs.reason }}
+    steps:
+      - name: Decide whether to run the suite
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # verdict pass or fail settles the gate without the suite; suite leaves it to the suite.
+          settle() {
+            {
+              echo "run_suite=$1"
+              echo "verdict=$2"
+              echo "reason=$3"
+            } >> "$GITHUB_OUTPUT"
+            echo "$3" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          if ! jq -e --arg label "$LABEL" 'index($label) != null' <<< "$PR_LABELS" > /dev/null; then
+            if [ "$PR_AUTHOR" = "observe-baby-bots[bot]" ] && [ "$BASE_REF" = main ]; then
+              settle false fail "A bot pull request into main needs the $LABEL label: a person with write access adds it to run the suite."
+            fi
+            settle false pass "No $LABEL label, and not a bot pull request into main: nothing to qualify."
+          fi
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            settle false fail "The $LABEL label fails closed on a pull request from a fork, whose runs get no secrets."
+          fi
+
+          # The label counts only when its most recent adder is a person with write access or more.
+          if [ "$EVENT_ACTION" = labeled ] && [ "$EVENT_LABEL" = "$LABEL" ]; then
+            labeler=$SENDER
+            labeler_type=$SENDER_TYPE
+          else
+            last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/events?per_page=100" \
+              --jq '.[] | select(.event == "labeled" and .label.name == "release-candidate") | "\(.actor.login) \(.actor.type)"' | tail -n 1)
+            read -r labeler labeler_type <<< "$last"
+            if [ -z "$labeler" ]; then
+              echo "::error::Found no event that added the $LABEL label."
+              exit 1
+            fi
+          fi
+          if [ "$labeler_type" != User ]; then
+            settle false fail "The $LABEL label counts only when a person adds it; $labeler, who added it last, is a $labeler_type."
+          fi
+          # The legacy permission field reports maintain as write.
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$labeler/permission" --jq .permission)
+          case "$permission" in
+            admin | write) ;;
+            *) settle false fail "The $LABEL label counts only when a person with write access or more adds it; $labeler, who added it last, has $permission." ;;
+          esac
+
+          # Reuse a full suite success on this head: an earlier run of this workflow in which
+          # every job, static and end-to-end, succeeded. A failed lookup runs the suite.
+          if runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&status=success&per_page=100" \
+              --jq '.workflow_runs[] | select(.path | startswith(".github/workflows/release-candidate.yaml")) | .id'); then
+            for run in $runs; do
+              if [ "$run" != "$GITHUB_RUN_ID" ] &&
+                gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                  --jq '.jobs[] | "\(.conclusion) \(.name)"' |
+                awk '$1 != "success" { bad = 1 } $2 ~ /^release-candidate-static-/ { static = 1 } $2 ~ /^release-candidate-e2e-/ { e2e = 1 } END { exit !(static && e2e && !bad) }'; then
+                settle false pass "Reusing the suite success of run $run on $HEAD_SHA."
+              fi
+            done
+          else
+            echo "::warning::Could not look up earlier runs on $HEAD_SHA; running the suite."
+          fi
+          settle true suite "$labeler ($permission) added the $LABEL label: running the suite on $HEAD_SHA."
+
+  static-unit:
+    name: release-candidate-static-unit
+    needs: decide
+    if: needs.decide.outputs.run_suite == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # The startup log guard reads the release tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      # The Docker configs read host metrics from the host's root filesystem mounted at /hostfs.
+      - name: Provide the /hostfs mount that the Docker configs expect
+        run: sudo ln -s / /hostfs
+      - name: Test
+        run: make go-test
+        env:
+          GOLDEN_OUT_DIR: ${{ runner.temp }}/goldens
+      - name: Upload the regenerated goldens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-goldens-${{ runner.os }}
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: ignore
+
+  # The bundled configs differ per OS, so validation, goldens and the agent's startup run on each
+  # OS; the unit job covers Linux and Docker.
+  static-configs:
+    name: release-candidate-static-configs-${{ matrix.os }}
+    needs: decide
+    if: needs.decide.outputs.run_suite == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos
+            runner: macos-latest
+          - os: windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Keep the LF line endings that the release build embeds in the config templates.
+      - name: Disable CRLF conversion
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - name: Check out the head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # The startup log guard reads the release tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build the agent
+        run: |
+          binary="$RUNNER_TEMP/observe-agent$(go env GOEXE)"
+          go build -o "$binary" .
+          echo "OBSERVE_AGENT_TEST_BINARY=$binary" >> "$GITHUB_ENV"
+      - name: Validate, snapshot and start the agent
+        run: go test ./internal/commands/config/ ./observecol/ ./internal/commands/status/ -run "$TESTS" -count=1 -v
+        env:
+          TESTS: Test_ValidateOtelConfig|TestPrintConfigSnapshot|TestComponentsSnapshot|TestFeatureGateSnapshot|TestStartupLogGuard|TestSelfTelemetryContract
+          GOLDEN_OUT_DIR: ${{ runner.temp }}/goldens
+      - name: Upload the regenerated goldens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-goldens-${{ runner.os }}
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: ignore
+
+  # Every release target, built the way the release builds them, without publishing.
+  static-cross-compile:
+    name: release-candidate-static-cross-compile-${{ matrix.goos }}-${{ matrix.goarch }}
+    needs: decide
+    if: needs.decide.outputs.run_suite == 'true'
+    runs-on: ubuntu-observe-agent-8cpu
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: linux
+            goarch: "386"
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+          - goos: windows
+            goarch: "386"
+    steps:
+      - name: Check out the head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build the release artifacts for this target
+        timeout-minutes: 30
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser-pro
+          version: 2.15.4
+          args: release --split --clean --snapshot --skip=docker,sign,sbom
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+
+  e2e-ec2:
+    name: release-candidate-e2e-ec2
+    needs: decide
+    if: needs.decide.outputs.run_suite == 'true'
+    permissions:
+      contents: read
+      id-token: write # the integration AWS role, through OIDC
+    uses: ./.github/workflows/tests-integration.yaml
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+    secrets:
+      OBSERVE_URL: ${{ secrets.OBSERVE_URL }}
+      OBSERVE_TOKEN: ${{ secrets.OBSERVE_TOKEN }}
+      GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+      SANDBOX_AWS_ROLE_ARN: ${{ secrets.SANDBOX_AWS_ROLE_ARN }}
+      SANDBOX_SUBNET_ID: ${{ secrets.SANDBOX_SUBNET_ID }}
+      SANDBOX_SECURITY_GROUP_ID: ${{ secrets.SANDBOX_SECURITY_GROUP_ID }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+
+  # The candidate's linux/amd64 image, built the way the release builds it, for the Helm legs.
+  e2e-image:
+    name: release-candidate-e2e-image
+    needs: decide
+    if: needs.decide.outputs.run_suite == 'true'
+    runs-on: ubuntu-observe-agent-8cpu
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build the linux/amd64 image
+        timeout-minutes: 30
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser-pro
+          version: 2.15.4
+          args: release --split --clean --snapshot --skip=archive,nfpm,sign,sbom
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+      - name: Save the image and its binary
+        run: |
+          image=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^observeinc/observe-agent:.*SNAPSHOT.*-amd64$' | head -n 1)
+          if [ -z "$image" ]; then
+            echo "::error::The build made no observeinc/observe-agent snapshot image"
+            exit 1
+          fi
+          docker tag "$image" observeinc/observe-agent:candidate
+          mkdir -p "$RUNNER_TEMP/image" "$RUNNER_TEMP/binary"
+          docker save -o "$RUNNER_TEMP/image/observe-agent-candidate.tar" observeinc/observe-agent:candidate
+          cp dist/linux_amd64/docker_build_linux_amd64_v1/observe-agent "$RUNNER_TEMP/binary/"
+      - name: Upload the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-image
+          path: ${{ runner.temp }}/image
+          if-no-files-found: error
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-binary
+          path: ${{ runner.temp }}/binary
+          if-no-files-found: error
+
+  # Every agent config the helm-charts agent chart renders, by default and in each example,
+  # validated with the candidate's binary.
+  e2e-helm-configs:
+    name: release-candidate-e2e-helm-configs
+    needs: [decide, e2e-image]
+    if: needs.decide.outputs.run_suite == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the candidate binary
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate-binary
+          path: ${{ runner.temp }}/bin
+      - name: Check out helm-charts
+        uses: actions/checkout@v5
+        with:
+          repository: observeinc/helm-charts
+          ref: ${{ env.HELM_CHARTS_REF }}
+          path: helm-charts
+          persist-credentials: false
+      - name: Render the agent chart and its examples
+        working-directory: helm-charts
+        run: |
+          helm version --short
+          yq --version
+          helm repo add otel https://open-telemetry.github.io/opentelemetry-helm-charts
+          helm dependency build charts/agent
+          mkdir -p "$RUNNER_TEMP/rendered"
+          helm template example charts/agent --namespace default > "$RUNNER_TEMP/rendered/default.yaml"
+          for values in charts/agent/examples/*/values.yaml; do
+            example=$(basename "$(dirname "$values")")
+            helm template example charts/agent --namespace default --values "$values" > "$RUNNER_TEMP/rendered/$example.yaml"
+          done
+      - name: Validate the rendered agent configs
+        working-directory: helm-charts
+        run: |
+          chmod +x "$RUNNER_TEMP/bin/observe-agent"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          # The pods mount the file_storage directory; config validation needs it to exist.
+          export FILESTORAGE_PATH="$RUNNER_TEMP/filestorage"
+          mkdir -p "$FILESTORAGE_PATH"
+          failed=()
+          for rendered in "$RUNNER_TEMP"/rendered/*.yaml; do
+            echo "::group::$(basename "$rendered")"
+            bash test/check_agent_configs.sh "$rendered" || failed+=("$(basename "$rendered")")
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Invalid agent configs rendered from: ${failed[*]}"
+            exit 1
+          fi
+
+  # helm-charts' kind suite, installing the candidate image in every agent workload.
+  e2e-helm-kind:
+    name: release-candidate-e2e-helm-kind
+    needs: [decide, e2e-image]
+    if: needs.decide.outputs.run_suite == 'true'
+    permissions:
+      contents: read
+    uses: observeinc/helm-charts/.github/workflows/tests-integration.yaml@8a52a8f7cf2f884066062d0edcd21427104a421a
+    with:
+      agent_image_repository: observeinc/observe-agent
+      agent_image_tag: candidate
+      agent_image_artifact: release-candidate-image
+    secrets:
+      OBSERVE_URL: ${{ secrets.OBSERVE_URL }}
+      OBSERVE_TOKEN: ${{ secrets.OBSERVE_TOKEN }}
+
+  gate:
+    name: release-candidate-gate
+    if: always()
+    needs:
+      - decide
+      - static-unit
+      - static-configs
+      - static-cross-compile
+      - e2e-ec2
+      - e2e-image
+      - e2e-helm-configs
+      - e2e-helm-kind
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Report the verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          decide=$(jq -r '.decide.result' <<< "$NEEDS")
+          if [ "$decide" != success ]; then
+            echo "::error::release-candidate-decide ended with '$decide', so the gate fails closed."
+            exit 1
+          fi
+          verdict=$(jq -r '.decide.outputs.verdict' <<< "$NEEDS")
+          reason=$(jq -r '.decide.outputs.reason' <<< "$NEEDS")
+          case "$verdict" in
+            pass)
+              echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+            fail)
+              echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$reason"
+              exit 1
+              ;;
+            suite)
+              failed=$(jq -r 'to_entries[] | select(.key != "decide" and .value.result != "success") | "\(.key): \(.value.result)"' <<< "$NEEDS")
+              if [ -n "$failed" ]; then
+                echo "::error::The release-candidate suite did not pass on this head."
+                echo "$failed" | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+              echo "The release-candidate suite passed on this head." | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::release-candidate-decide gave no verdict ('$verdict')."
+              exit 1
+              ;;
+          esac
