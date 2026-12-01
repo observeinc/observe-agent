@@ -15,7 +15,7 @@ allowlist:
       The bundled internal telemetry config still sets service.telemetry.resource
       as an inline map; moving it to resource.attributes is pending.
     until: 2.21.0
-  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics)" alias is deprecated'
+  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics|cgroupruntime)" alias is deprecated'
     reason: >-
       The bundled configs still use deprecated component type aliases. Renaming
       the bundled components changes the IDs that user overrides merge against,
@@ -26,3 +26,11 @@ allowlist:
       The Linux host config sets no hostmetrics root_path, so the filesystem
       scraper warns when the agent runs inside a container, as the unit tests do
       in a container. The Docker configs set root_path.
+  - pattern: 'Failed to open file - unreadable.*"error": "open /hostfs/var/log/[^"]*: permission denied"'
+    reason: >-
+      The Docker image runs the agent as a non-root user, and some of the host's
+      log files mounted under /hostfs/var/log are readable only by root.
+  - pattern: '"otelcol\.component\.id": "otlphttp/agentheartbeat".*HTTP Status Code 403'
+    reason: >-
+      The integration suite enables fleet heartbeats, and its test token may not
+      write them: the collection endpoint answers 403.

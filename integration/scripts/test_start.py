@@ -36,10 +36,14 @@ def run_test_windows(remote_host: u.Host, env_vars: dict) -> None:
         local_path=ps_installation_script_path, remote_path=home_dir
     )  # Eg: sftp to /C:/Users/Adminstrator/install_windows.ps1
     # Stop an agent an earlier test started, so the event log after `since` holds only this start.
-    since = remote_host.run_command(
-        "Stop-Service ObserveAgent -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; "
-        "Get-Date -Format 'yyyy-MM-dd HH:mm:ss'"
+    # Stop-Service prints a warning while it waits, so the time is the last line.
+    stopped = remote_host.run_command(
+        "Stop-Service ObserveAgent -ErrorAction SilentlyContinue -WarningAction SilentlyContinue; "
+        "Start-Sleep -Seconds 2; Get-Date -Format 'yyyy-MM-dd HH:mm:ss'"
     ).stdout.strip()
+    since = stopped.splitlines()[-1].strip() if stopped else ""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", since):
+        u.die(f"❌ Could not read the time on the host: {stopped!r}")
     # Run start_agent script
     result = remote_host.run_command(start_command)
     u.print_remote_result(result)
