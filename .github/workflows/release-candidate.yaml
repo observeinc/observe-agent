@@ -121,15 +121,17 @@ jobs:
             *) settle false fail "The $LABEL label counts only when a person with write access or more adds it; $labeler, who added it last, has $permission." ;;
           esac
 
-          # Reuse a full suite success on this head: an earlier run of this workflow in which
-          # every job, static and end-to-end, succeeded. A failed lookup runs the suite.
-          if runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$head_sha&status=success&per_page=100" \
+          # Reuse a full suite success on this head: an earlier run of this workflow in which every
+          # job but the gate, static and end-to-end, succeeded. The gate is left out because it
+          # also fails a finished suite when the pull request changed under it. A failed lookup
+          # runs the suite.
+          if runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$head_sha&status=completed&per_page=100" \
               --jq '.workflow_runs[] | select(.path | startswith(".github/workflows/release-candidate.yaml")) | .id'); then
             for run in $runs; do
               if [ "$run" != "$GITHUB_RUN_ID" ] &&
                 gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
                   --jq '.jobs[] | "\(.conclusion) \(.name)"' |
-                awk '$1 != "success" { bad = 1 } $2 ~ /^release-candidate-static-/ { static = 1 } $2 ~ /^release-candidate-e2e-/ { e2e = 1 } END { exit !(static && e2e && !bad) }'; then
+                awk '$1 != "success" && $2 != "release-candidate-gate" { bad = 1 } $2 ~ /^release-candidate-static-/ { static = 1 } $2 ~ /^release-candidate-e2e-/ { e2e = 1 } END { exit !(static && e2e && !bad) }'; then
                 settle false pass "Reusing the suite success of run $run on $head_sha."
               fi
             done
