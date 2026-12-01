@@ -39,6 +39,10 @@ Some rules keep that verdict honest:
   suite on the same head.
 - **The gate fails closed.** If `release-candidate-decide` fails, the gate
   fails too.
+- **Re-runs check again.** `release-candidate-decide` reads the pull
+  request as it is when it runs, not as the event saw it. Before it passes,
+  the gate checks that the head, base, label and labeler are still what
+  decide judged; otherwise it fails, and the newest run decides.
 
 ## What the suite runs
 
