@@ -126,8 +126,10 @@ func startupLines(log string) ([]string, bool) {
 	return lines, false
 }
 
-// checkStartupLines returns each problem line that no entry allows, and each entry that has
-// expired at version. An empty version skips the expiry check.
+// checkStartupLines returns each problem line that no entry allows, and each entry whose until
+// the version under development has reached. That is the next minor release after version, the
+// latest release, so an entry fails while its release is prepared rather than after it ships. An
+// empty version skips the expiry check.
 func checkStartupLines(lines []string, allowlist []allowlistEntry, version string) ([]string, error) {
 	var problems []string
 	if version != "" {
@@ -135,10 +137,12 @@ func checkStartupLines(lines []string, allowlist []allowlistEntry, version strin
 		if err != nil {
 			return nil, err
 		}
+		developing := [3]int{v[0], v[1] + 1, 0}
 		for _, e := range allowlist {
-			if until, _ := parseVersion(e.Until); e.Until != "" && versionAtLeast(v, until) {
-				problems = append(problems, fmt.Sprintf("allowlist entry %q expired at %s (agent version %s): "+
-					"fix the cause and remove the entry", e.Pattern, e.Until, version))
+			if until, _ := parseVersion(e.Until); e.Until != "" && versionAtLeast(developing, until) {
+				problems = append(problems, fmt.Sprintf("allowlist entry %q expires at %s, and the next "+
+					"release after %s is %d.%d.0: fix the cause and remove the entry",
+					e.Pattern, e.Until, version, developing[0], developing[1]))
 			}
 		}
 	}
@@ -160,8 +164,8 @@ func checkStartupLines(lines []string, allowlist []allowlistEntry, version strin
 	return problems, nil
 }
 
-// agentReleaseVersion returns the latest release tag reachable from HEAD, which a build of this
-// tree reports as its version. Without one it returns "", except on CI where it fails.
+// agentReleaseVersion returns the latest release tag reachable from HEAD. Without one it returns
+// "", except on CI where it fails.
 func agentReleaseVersion(t *testing.T) string {
 	out, err := exec.Command("git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*").Output()
 	if err == nil {
@@ -336,10 +340,14 @@ func TestCheckStartupLines(t *testing.T) {
 		"unexpected startup line: error applying feature gates: no such feature gate",
 	}, problems)
 
-	problems, err = checkStartupLines(lines[:1], allowlist, "2.21.0-SNAPSHOT-abc123")
+	problems, err = checkStartupLines(lines[:1], allowlist, "2.20.1-SNAPSHOT-abc123")
 	require.NoError(t, err)
-	assert.Equal(t, []string{`allowlist entry "\"filelog\" alias is deprecated" expired at 2.21.0 ` +
-		`(agent version 2.21.0-SNAPSHOT-abc123): fix the cause and remove the entry`}, problems)
+	assert.Equal(t, []string{`allowlist entry "\"filelog\" alias is deprecated" expires at 2.21.0, and ` +
+		`the next release after 2.20.1-SNAPSHOT-abc123 is 2.21.0: fix the cause and remove the entry`}, problems)
+
+	problems, err = checkStartupLines(lines[:1], allowlist, "v2.19.9")
+	require.NoError(t, err)
+	assert.Empty(t, problems, "2.20.0 is still before the entry's until")
 
 	problems, err = checkStartupLines(lines[:1], allowlist, "")
 	require.NoError(t, err)
