@@ -476,15 +476,18 @@ def startup_lines(log: str) -> Tuple[List[str], bool]:
 
 
 def check_startup_lines(lines: List[str], allowlist: List[dict], version: str) -> List[str]:
-    """Returns each problem line that no entry allows, and each entry expired at version."""
+    """Returns each problem line that no entry allows, and each entry whose until the version
+    under development has reached: the next minor release after version, so an entry fails
+    while its release is prepared rather than after it ships."""
     problems = []
-    current = parse_version(version)
+    major, minor, _ = parse_version(version)
+    developing = (major, minor + 1, 0)
     for entry in allowlist:
         until = entry.get("until")
-        if until and current >= parse_version(str(until)):
+        if until and developing >= parse_version(str(until)):
             problems.append(
-                f"allowlist entry {entry['pattern']!r} expired at {until} "
-                f"(agent version {version}): fix the cause and remove the entry"
+                f"allowlist entry {entry['pattern']!r} expires at {until}, and the next release "
+                f"after {version} is {major}.{minor + 1}.0: fix the cause and remove the entry"
             )
     for line in lines:
         if is_problem_line(line) and not any(e["re"].search(line) for e in allowlist):

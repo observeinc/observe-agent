@@ -7,8 +7,9 @@
 #   pattern: a regular expression found anywhere in the line. Go and Python both
 #            read it, so keep to syntax they share.
 #   reason:  why the line is accepted for now.
-#   until:   optional agent version from which the entry fails the guard, so the
-#            cause has to be fixed and the entry removed by then.
+#   until:   optional agent version that must no longer log the line. The guard
+#            fails on the entry once the next minor release after the latest one
+#            reaches it, so the cause is fixed before that release ships.
 allowlist:
   - pattern: 'Using legacy service\.telemetry\.resource inline map format'
     reason: >-
