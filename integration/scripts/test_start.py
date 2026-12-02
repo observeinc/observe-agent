@@ -65,13 +65,17 @@ def check_windows_config_heartbeat(remote_host: u.Host) -> None:
         "| ForEach-Object { $_.Properties.Value }"
     )
 
+    # The receiver logs these before "Sending config heartbeat" when it skips the heartbeat or
+    # sends only part of it.
+    failures = ("skipping heartbeat", "config was not provided", "failed to redact")
+
     messages = ""
     for _ in range(10):
         time.sleep(3)
         messages = remote_host.run_command(events_command).stdout
-        if "skipping heartbeat" in messages:
+        if any(f in messages for f in failures):
             print(messages)
-            u.die("❌ Observe Agent service skipped the config heartbeat")
+            u.die("❌ Observe Agent service skipped the config heartbeat or sent it incomplete")
         if "Sending config heartbeat" in messages:
             print("✅ Observe Agent service sent the config heartbeat")
             return
