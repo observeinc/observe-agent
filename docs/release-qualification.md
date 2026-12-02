@@ -37,9 +37,10 @@ Some rules keep that verdict honest:
   suite jobs show as skipped.
 - **An edit runs nothing that already ran.** Editing the title or body of a
   labeled pull request reuses the head's earlier suite result, pass or
-  fail, and runs the suite only if none has run on the head yet. To run a
-  failed suite again, push, remove and re-add the label, or re-run the
-  failed jobs.
+  fail, and runs the suite only if none has finished on the head yet. To
+  run a failed suite again, push, remove and re-add the label, or re-run
+  the failed jobs. Changing the base runs a failed suite again, as a push
+  does.
 - **Only a new push cancels a run.** Any other event waits for the running
   suite on the same head.
 - **The gate fails closed.** If `release-candidate-decide` fails, the gate
