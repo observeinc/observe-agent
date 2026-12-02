@@ -46,7 +46,7 @@ func TestSetHeartbeatConfigs(t *testing.T) {
 	t.Run("hands configs to the heartbeat receiver without env vars", func(t *testing.T) {
 		setupTest(t, "test:token123456789", "https://example.observeinc.com")
 
-		require.NoError(t, setHeartbeatConfigs(context.Background()))
+		require.NoError(t, SetHeartbeatConfigs(context.Background()))
 
 		agentConfigYaml, otelConfigYaml, ok := heartbeatreceiver.Configs()
 		require.True(t, ok, "configs must be set")
@@ -65,7 +65,7 @@ func TestSetHeartbeatConfigs(t *testing.T) {
 	t.Run("does not set the legacy env vars", func(t *testing.T) {
 		setupTest(t, "test:token123456789", "https://example.observeinc.com")
 
-		require.NoError(t, setHeartbeatConfigs(context.Background()))
+		require.NoError(t, SetHeartbeatConfigs(context.Background()))
 
 		// Regression guard (OB-70021): the configs must not be placed in the environment, where
 		// child processes such as journalctl would inherit them and hit E2BIG on large configs.
@@ -77,7 +77,7 @@ func TestSetHeartbeatConfigs(t *testing.T) {
 		// Redaction happens in the heartbeat receiver, not here.
 		setupTest(t, "sensitive:token12345678901234567890", "https://example.observeinc.com")
 
-		require.NoError(t, setHeartbeatConfigs(context.Background()))
+		require.NoError(t, SetHeartbeatConfigs(context.Background()))
 
 		agentConfigYaml, _, ok := heartbeatreceiver.Configs()
 		require.True(t, ok)
@@ -89,7 +89,7 @@ func TestSetHeartbeatConfigs(t *testing.T) {
 		// A --set value without '=' makes OTel config rendering fail.
 		setOtelFlags(t, "--set=invalid")
 
-		require.Error(t, setHeartbeatConfigs(context.Background()))
+		require.Error(t, SetHeartbeatConfigs(context.Background()))
 
 		agentConfigYaml, otelConfigYaml, ok := heartbeatreceiver.Configs()
 		require.True(t, ok, "configs must be set so a partial heartbeat is sent")
@@ -108,7 +108,7 @@ func TestSetHeartbeatConfigsIntegration(t *testing.T) {
 		require.NoError(t, validConfig.Validate(), "Test config should be valid")
 		setupTest(t, validConfig.Token, validConfig.ObserveURL)
 
-		require.NoError(t, setHeartbeatConfigs(context.Background()))
+		require.NoError(t, SetHeartbeatConfigs(context.Background()))
 
 		agentConfigYaml, _, ok := heartbeatreceiver.Configs()
 		require.True(t, ok)
@@ -124,7 +124,7 @@ func TestSetHeartbeatConfigsClearsLegacyEnvVars(t *testing.T) {
 	t.Setenv("OBSERVE_AGENT_CONFIG", "aW5oZXJpdGVk")
 	t.Setenv("OBSERVE_AGENT_OTEL_CONFIG", "aW5oZXJpdGVk")
 
-	require.NoError(t, setHeartbeatConfigs(context.Background()))
+	require.NoError(t, SetHeartbeatConfigs(context.Background()))
 
 	_, found := os.LookupEnv("OBSERVE_AGENT_CONFIG")
 	assert.False(t, found)
@@ -137,7 +137,7 @@ func TestSetHeartbeatConfigsAgentConfigFailure(t *testing.T) {
 	// A map cannot be decoded into the string token field, so AgentConfigFromViper fails.
 	viper.Set("token", map[string]int{"a": 1})
 
-	require.Error(t, setHeartbeatConfigs(context.Background()))
+	require.Error(t, SetHeartbeatConfigs(context.Background()))
 
 	agentConfigYaml, otelConfigYaml, ok := heartbeatreceiver.Configs()
 	require.True(t, ok, "configs must be marked set so the env var fallback is skipped")
@@ -150,7 +150,7 @@ func TestSetHeartbeatConfigsValidateFailure(t *testing.T) {
 	// so the configs must still be handed to the receiver in full.
 	setupTest(t, "notatoken", "https://example.observeinc.com")
 
-	require.NoError(t, setHeartbeatConfigs(context.Background()))
+	require.NoError(t, SetHeartbeatConfigs(context.Background()))
 
 	agentConfigYaml, otelConfigYaml, ok := heartbeatreceiver.Configs()
 	require.True(t, ok)

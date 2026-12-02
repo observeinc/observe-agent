@@ -3,15 +3,17 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log"
 	"os"
 
+	"github.com/observeinc/observe-agent/internal/commands/start"
+	"github.com/observeinc/observe-agent/internal/commands/util/logger"
 	"github.com/observeinc/observe-agent/internal/root"
 	"github.com/observeinc/observe-agent/observecol"
 	"go.opentelemetry.io/collector/otelcol"
+	"go.uber.org/zap"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 )
@@ -30,8 +32,13 @@ func run() error {
 	root.CfgFile = os.Args[1]
 	root.InitConfig()
 
+	ctx := start.DefaultLoggerCtx()
+	if err := start.SetHeartbeatConfigs(ctx); err != nil {
+		logger.FromCtx(ctx).Error("failed to set observe-agent heartbeat configs, attempting to start anyway", zap.Error(err))
+	}
+
 	// Get the collector settings along with our bundled config files.
-	colSettings, err := observecol.GetOtelCollectorSettings(context.Background())
+	colSettings, err := observecol.GetOtelCollectorSettings(ctx)
 	if err != nil {
 		return err
 	}
