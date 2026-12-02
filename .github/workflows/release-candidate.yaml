@@ -124,9 +124,10 @@ jobs:
           # The head's earlier suite results, newest first. A run passed if every job but the gate
           # succeeded (the gate also fails a finished suite when the pull request changed under
           # it), and failed if a suite job failed or timed out; a cancelled suite counts as neither.
-          # Any event reuses a pass. An edit also reuses a failure judged on the current base: the
-          # bot edits after every push and must not rerun a suite that already ran, while a push,
-          # adding the label again or a base change does. A failed lookup runs the suite.
+          # Any event reuses a pass. An edit also reuses a failure when neither the label was added
+          # again nor the base changed after that run started: the bot edits after every push and
+          # must not rerun a suite that already ran, while a push, adding the label again or a
+          # base change does. A failed lookup runs the suite.
           failed_run=""
           failed_at=""
           lookup_failed=false
@@ -163,10 +164,10 @@ jobs:
           if [ "$lookup_failed" = true ]; then
             echo "::warning::Could not look up earlier runs on $head_sha; running the suite."
           elif [ "$EVENT_ACTION" = edited ] && [ -n "$failed_run" ]; then
-            if ! base_changes=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/events?per_page=100" \
-                --jq '.[] | select(.event == "base_ref_changed") | .created_at'); then
-              echo "::warning::Could not read the base changes; running the suite."
-            elif [[ -z "$base_changes" || "$(tail -n 1 <<< "$base_changes")" < "$failed_at" ]]; then
+            if ! changes=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/events?per_page=100" \
+                --jq '.[] | select(.event == "base_ref_changed" or (.event == "labeled" and .label.name == "release-candidate")) | .created_at'); then
+              echo "::warning::Could not read the label and base changes; running the suite."
+            elif [[ -z "$changes" || ! "$(tail -n 1 <<< "$changes")" > "$failed_at" ]]; then
               settle false fail "The suite failed on $head_sha in run $failed_run, and an edit does not run it again: push, re-add the $LABEL label, or re-run that run's failed jobs."
             fi
           fi
