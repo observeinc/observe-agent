@@ -49,6 +49,39 @@ def run_test_windows(remote_host: u.Host, env_vars: dict) -> None:
     if not agent_status:
         u.die("❌ Error in Observe Agent Status Test ")
 
+    check_windows_config_heartbeat(remote_host)
+
+
+def check_windows_config_heartbeat(remote_host: u.Host) -> None:
+    """
+    Check that the service sends its first config heartbeat, which happens right after the
+    collector starts (OB-71336). The receiver's logs go to the Windows Event Log.
+    """
+    events_command = (
+        '$svcPid = (Get-CimInstance Win32_Service -Filter "Name=\'ObserveAgent\'").ProcessId; '
+        "$since = (Get-Process -Id $svcPid).StartTime; "
+        'Get-WinEvent -FilterHashtable @{LogName="Application"; StartTime=$since} -ErrorAction SilentlyContinue '
+        '| Where-Object { $_.ProviderName -eq "ObserveAgent" } '
+        "| ForEach-Object { $_.Properties.Value }"
+    )
+
+    # The receiver logs these before "Sending config heartbeat" when it skips the heartbeat or
+    # sends only part of it.
+    failures = ("skipping heartbeat", "config was not provided", "failed to redact")
+
+    messages = ""
+    for _ in range(10):
+        time.sleep(3)
+        messages = remote_host.run_command(events_command).stdout
+        if any(f in messages for f in failures):
+            print(messages)
+            u.die("❌ Observe Agent service skipped the config heartbeat or sent it incomplete")
+        if "Sending config heartbeat" in messages:
+            print("✅ Observe Agent service sent the config heartbeat")
+            return
+    print(messages)
+    u.die("❌ No config heartbeat found in the Event Log")
+
 
 @u.print_test_decorator
 def run_test_docker(remote_host: u.Host, env_vars: dict) -> None:
