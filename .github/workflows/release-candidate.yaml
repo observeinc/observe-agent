@@ -52,6 +52,7 @@ jobs:
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_LABEL: ${{ github.event.label.name }}
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
           SENDER: ${{ github.event.sender.login }}
           SENDER_TYPE: ${{ github.event.sender.type }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -121,12 +122,12 @@ jobs:
             *) settle false fail "The $LABEL label counts only when a person with write access or more adds it; $labeler, who added it last, has $permission." ;;
           esac
 
-          # The head's earlier suite results, newest first. A run that ran the suite passed if every
-          # job but the gate succeeded (the gate also fails a finished suite when the pull request
-          # changed under it), and failed otherwise. Any event reuses a pass. An edit also reuses a
-          # failure: the title and body edit after every push must not rerun a suite that already
-          # ran, while a push, or adding the label again, does. A failed lookup runs the suite.
-          passed_run=""
+          # The head's earlier suite results, newest first. A run passed if every job but the gate
+          # succeeded (the gate also fails a finished suite when the pull request changed under
+          # it), and failed if a suite job failed or timed out; a cancelled suite counts as neither.
+          # Any event reuses a pass. A title or body edit also reuses a failure: the bot edits after
+          # every push, and must not rerun a suite that already ran, while a push, adding the label
+          # again or a base change does. A failed lookup runs the suite.
           failed_run=""
           lookup_failed=false
           if runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$head_sha&status=completed&per_page=100" \
@@ -138,16 +139,16 @@ jobs:
               if ! jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
                   --jq '.jobs[] | "\(.conclusion) \(.name)"'); then
                 lookup_failed=true
-                break
+                continue
               fi
               result=$(awk '
-                $2 ~ /^release-candidate-(static|e2e)-/ && $1 != "skipped" { ran = 1 }
                 $2 ~ /^release-candidate-static-/ { static = 1 }
                 $2 ~ /^release-candidate-e2e-/ { e2e = 1 }
+                $2 ~ /^release-candidate-(static|e2e)-/ && ($1 == "failure" || $1 == "timed_out") { failed = 1 }
                 $1 != "success" && $2 != "release-candidate-gate" { bad = 1 }
-                END { if (!ran) print "none"; else if (static && e2e && !bad) print "passed"; else print "failed" }' <<< "$jobs")
+                END { if (static && e2e && !bad) print "passed"; else if (failed) print "failed"; else print "none" }' <<< "$jobs")
               case "$result" in
-                passed) passed_run=${passed_run:-$run} ;;
+                passed) settle false pass "Reusing the suite success of run $run on $head_sha." ;;
                 failed) failed_run=${failed_run:-$run} ;;
               esac
             done
@@ -156,9 +157,7 @@ jobs:
           fi
           if [ "$lookup_failed" = true ]; then
             echo "::warning::Could not look up earlier runs on $head_sha; running the suite."
-          elif [ -n "$passed_run" ]; then
-            settle false pass "Reusing the suite success of run $passed_run on $head_sha."
-          elif [ "$EVENT_ACTION" = edited ] && [ -n "$failed_run" ]; then
+          elif [ "$EVENT_ACTION" = edited ] && [ "$EVENT_BASE_CHANGED" != true ] && [ -n "$failed_run" ]; then
             settle false fail "The suite failed on $head_sha in run $failed_run, and an edit does not run it again: push, re-add the $LABEL label, or re-run that run's failed jobs."
           fi
           settle true suite "$labeler ($permission) added the $LABEL label: running the suite on $head_sha."
