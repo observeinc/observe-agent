@@ -318,6 +318,7 @@
   stage: Beta
   default: enabled
   from_version: v0.156.0
+  agent_sets: disabled
 - id: receiver.postgresql.connectionPool
   stage: Beta
   default: enabled
