@@ -1,0 +1,3 @@
+# A pull_request run uses the pull request's own copy of a workflow, so workflow changes,
+# release-candidate.yaml's gate included, need an owner's review.
+/.github/workflows/ @observeinc/data-collection-team
