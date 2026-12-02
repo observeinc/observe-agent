@@ -52,7 +52,6 @@ jobs:
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_LABEL: ${{ github.event.label.name }}
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EVENT_BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
           SENDER: ${{ github.event.sender.login }}
           SENDER_TYPE: ${{ github.event.sender.type }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -125,15 +124,16 @@ jobs:
           # The head's earlier suite results, newest first. A run passed if every job but the gate
           # succeeded (the gate also fails a finished suite when the pull request changed under
           # it), and failed if a suite job failed or timed out; a cancelled suite counts as neither.
-          # Any event reuses a pass. A title or body edit also reuses a failure: the bot edits after
-          # every push, and must not rerun a suite that already ran, while a push, adding the label
-          # again or a base change does. A failed lookup runs the suite.
+          # Any event reuses a pass. An edit also reuses a failure judged on the current base: the
+          # bot edits after every push and must not rerun a suite that already ran, while a push,
+          # adding the label again or a base change does. A failed lookup runs the suite.
           failed_run=""
+          failed_at=""
           lookup_failed=false
           if runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$head_sha&status=completed&per_page=100" \
-              --jq '.workflow_runs[] | select(.path | startswith(".github/workflows/release-candidate.yaml")) | .id'); then
-            for run in $runs; do
-              if [ "$run" = "$GITHUB_RUN_ID" ]; then
+              --jq '.workflow_runs[] | select(.path | startswith(".github/workflows/release-candidate.yaml")) | "\(.id) \(.created_at)"'); then
+            while read -r run created_at; do
+              if [ -z "$run" ] || [ "$run" = "$GITHUB_RUN_ID" ]; then
                 continue
               fi
               if ! jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
@@ -149,16 +149,26 @@ jobs:
                 END { if (static && e2e && !bad) print "passed"; else if (failed) print "failed"; else print "none" }' <<< "$jobs")
               case "$result" in
                 passed) settle false pass "Reusing the suite success of run $run on $head_sha." ;;
-                failed) failed_run=${failed_run:-$run} ;;
+                failed)
+                  if [ -z "$failed_run" ]; then
+                    failed_run=$run
+                    failed_at=$created_at
+                  fi
+                  ;;
               esac
-            done
+            done <<< "$runs"
           else
             lookup_failed=true
           fi
           if [ "$lookup_failed" = true ]; then
             echo "::warning::Could not look up earlier runs on $head_sha; running the suite."
-          elif [ "$EVENT_ACTION" = edited ] && [ "$EVENT_BASE_CHANGED" != true ] && [ -n "$failed_run" ]; then
-            settle false fail "The suite failed on $head_sha in run $failed_run, and an edit does not run it again: push, re-add the $LABEL label, or re-run that run's failed jobs."
+          elif [ "$EVENT_ACTION" = edited ] && [ -n "$failed_run" ]; then
+            if ! base_changes=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/events?per_page=100" \
+                --jq '.[] | select(.event == "base_ref_changed") | .created_at'); then
+              echo "::warning::Could not read the base changes; running the suite."
+            elif [[ -z "$base_changes" || "$(tail -n 1 <<< "$base_changes")" < "$failed_at" ]]; then
+              settle false fail "The suite failed on $head_sha in run $failed_run, and an edit does not run it again: push, re-add the $LABEL label, or re-run that run's failed jobs."
+            fi
           fi
           settle true suite "$labeler ($permission) added the $LABEL label: running the suite on $head_sha."
 
