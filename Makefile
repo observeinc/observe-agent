@@ -49,10 +49,11 @@ release-snapshot:
 upstream-changelog:
 	python3 scripts/upstream_changelog/upstream_changelog.py
 
-## test-scripts: Runs the Python tests for the changelog scripts
+## test-scripts: Runs the Python tests for the helper scripts
 test-scripts:
 	python3 -m unittest discover -s scripts/upstream_changelog
 	python3 -m unittest discover -s .agents/skills/check-otel-updates
+	python3 -m unittest discover -s scripts/check_packages
 
 ## install-ocb: Installs correct version of ocb binary
 install-ocb:

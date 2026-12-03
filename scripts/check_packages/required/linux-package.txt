@@ -1,0 +1,4 @@
+# Paths every deb, rpm and apk package installs, one per line.
+/usr/bin/observe-agent
+/etc/observe-agent/observe-agent.yaml
+/lib/systemd/system/observe-agent.service
