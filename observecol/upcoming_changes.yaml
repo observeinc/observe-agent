@@ -28,7 +28,7 @@ changes:
       check: tail_sampling_invert_match
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: invert_match policies in tail_sampling no longer exclude traces that
+      v0.151.0 to v0.166.0: invert_match policies in tail_sampling no longer exclude traces that
       other policies sample, and not policies negate them (v0.152.0). This processor has a top-level
       invert_match policy next to other policies, or one inside a not policy, so the traces it
       samples will change after that upgrade. Replace those invert_match policies with drop
@@ -59,7 +59,7 @@ changes:
     remove_in: v2.22.0
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: from v0.153.0, the httpcheck timing metrics
+      v0.151.0 to v0.166.0: from v0.153.0, the httpcheck timing metrics
       (httpcheck.dns.lookup.duration, httpcheck.client.connection.duration,
       httpcheck.tls.handshake.duration, httpcheck.client.request.duration,
       httpcheck.response.duration) report nanoseconds instead of milliseconds, so their values are
@@ -76,10 +76,12 @@ changes:
     remove_in: v2.22.0
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: the mongodb receiver requires MongoDB 4.4 or later
-      (v0.155.0), its metric units follow UCUM (v0.157.0), and mongodb.operation.latency.time
-      becomes a cumulative sum instead of a gauge (v0.164.0). Update dashboards and monitors that
-      use these metrics. Details:
+      v0.151.0 to v0.166.0: the mongodb receiver requires MongoDB 4.4 or later
+      (v0.155.0), its metric units follow UCUM (v0.157.0), a loopback server.address (localhost,
+      127.0.0.1 or ::1) is reported as the collector's host name, which also changes
+      service.instance.id, and the server.port resource attribute is enabled by default (v0.163.0),
+      and mongodb.operation.latency.time becomes a cumulative sum instead of a gauge (v0.164.0).
+      Update dashboards and monitors that use these metrics. Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
@@ -87,19 +89,24 @@ changes:
 
   - id: sqlserver-output
     kind: receiver
-    types: [sqlserver]
+    types: [sqlserver, sql_server]
     upstream: v0.157.0
     remove_in: v2.22.0
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: the sqlserver receiver's metric units follow UCUM, and
+      v0.151.0 to v0.166.0: the sqlserver receiver's metric units follow UCUM, and
       sqlserver.lock.timeout.rate, if enabled, reports one data point per
       sqlserver.lock.timeout.type (v0.157.0); server.address and server.port become resource
       attributes enabled by default and are removed from db.server.top_query log attributes
       (v0.161.0); on direct database connections, counters from the Databases object carry
       sqlserver.database.name and the unlabeled _Total series is dropped, so
-      sqlserver.database.backup_or_restore.rate splits per database (v0.163.0). Update dashboards
-      and monitors that use these metrics. Details:
+      sqlserver.database.backup_or_restore.rate splits per database, performance counter rate
+      metrics report per-second rates instead of cumulative counts, and
+      sqlserver.session.duration, if enabled, reports seconds instead of milliseconds (v0.163.0);
+      sqlserver.lock.wait.count and sqlserver.memory.usage, if enabled, gain the
+      sqlserver.workload_group.name and sqlserver.resource_pool.name attributes (v0.166.0). The
+      receiver is renamed sql_server, and sqlserver remains a deprecated alias (v0.163.0). Update
+      dashboards and monitors that use these metrics. Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
@@ -112,13 +119,172 @@ changes:
     remove_in: v2.22.0
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: from v0.158.0, the postgresql receiver collects
+      v0.151.0 to v0.166.0: from v0.158.0, the postgresql receiver collects
       postgresql.database.locks from every configured database instead of only the postgres
       database. Update dashboards and monitors that use this metric. Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
         - {}
+
+  - id: postgresql-timeout
+    kind: receiver
+    types: [postgresql]
+    upstream: v0.163.0
+    remove_in: v2.22.0
+    match:
+      all:
+        - {path: [timeout], absent: true}
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: from v0.163.0, the postgresql receiver cancels a scrape after 60s by
+      default instead of waiting for blocked queries indefinitely. This receiver doesn't set
+      timeout. If its scrapes take longer, set timeout to a larger value, or to 0 to keep no limit.
+      Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {}
+        - {collection_interval: 30s}
+      quiet:
+        - {timeout: 2m}
+        - {timeout: 0s}
+
+  - id: jmx-removed
+    kind: receiver
+    types: [jmx]
+    upstream: v0.157.0
+    remove_in: v2.22.0
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: the agent no longer includes the jmx receiver, which upstream removed
+      in v0.157.0, so a configuration with a jmx receiver fails to start. Collect JMX metrics with
+      the OpenTelemetry Java agent or the OpenTelemetry JMX scraper and send them to the agent's
+      OTLP receiver instead. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {}
+        - {endpoint: "localhost:9999", target_system: jvm}
+
+  - id: sql-query-interval
+    kind: receiver
+    types: [sqlquery, sql_query]
+    upstream: v0.166.0
+    remove_in: v2.22.0
+    match:
+      all:
+        - {path: [collection_interval], absent: true}
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: from v0.166.0, the sql_query receiver runs its queries every 60s by
+      default instead of every 10s. This receiver doesn't set collection_interval, so it will
+      report a sixth as many data points. To keep the current rate, set collection_interval: 10s.
+      Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {driver: postgres}
+      quiet:
+        - {driver: postgres, collection_interval: 10s}
+
+  - id: aws-s3-unmarshal-size
+    kind: receiver
+    types: [awss3, aws_s3]
+    upstream: v0.166.0
+    remove_in: v2.22.0
+    match:
+      all:
+        - {path: [s3downloader, max_unmarshal_size], absent: true}
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: from v0.166.0, the aws_s3 receiver limits each decompressed object
+      that a non-streaming decoder buffers to 256 MiB, set by s3downloader.max_unmarshal_size.
+      This receiver doesn't set it, so larger objects will fail to ingest. If you ingest larger
+      objects, set s3downloader.max_unmarshal_size after the upgrade. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {s3downloader: {s3_bucket: logs}}
+      quiet:
+        - {s3downloader: {s3_bucket: logs, max_unmarshal_size: 1073741824}}
+
+  - id: kafka-receiver-removed-options
+    kind: receiver
+    types: [kafka, kafkametrics, kafka_metrics]
+    upstream: v0.160.0
+    remove_in: v2.22.0
+    match:
+      check: kafka_removed_options
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: this receiver sets an option that upstream removed in v0.160.0, so the
+      configuration will fail to start. Remove auth.tls and auth.plain_text (use tls and
+      auth.sasl), auth.sasl.version and resolve_canonical_bootstrap_servers_only, and after the
+      upgrade replace group_rebalance_strategy with group_rebalance_strategies. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {auth: {tls: {insecure: true}}}
+        - {auth: {plain_text: {username: user, password: secret}}}
+        - {auth: {sasl: {mechanism: PLAIN, username: user, password: secret, version: 1}}}
+        - {resolve_canonical_bootstrap_servers_only: true}
+        - {group_rebalance_strategy: range}
+      quiet:
+        - {}
+        - {tls: {insecure: true}, auth: {sasl: {mechanism: PLAIN, username: user, password: secret}}}
+
+  - id: kafka-exporter-removed-options
+    kind: exporter
+    types: [kafka]
+    upstream: v0.152.0
+    remove_in: v2.22.0
+    match:
+      check: kafka_removed_options
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: this exporter sets an option that upstream removed or changed, so the
+      configuration will fail to start. Write record_headers as a list of name and value pairs
+      instead of a map (v0.152.0), and remove auth.tls and auth.plain_text (use tls and
+      auth.sasl), auth.sasl.version and resolve_canonical_bootstrap_servers_only (v0.160.0).
+      Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {record_headers: {team: observability}}
+        - {auth: {tls: {insecure: true}}}
+        - {auth: {plain_text: {username: user, password: secret}}}
+        - {auth: {sasl: {mechanism: PLAIN, username: user, password: secret, version: 1}}}
+        - {resolve_canonical_bootstrap_servers_only: true}
+      quiet:
+        - {}
+        - {record_headers: [{name: team, value: observability}]}
+
+  - id: transform-removed-options
+    kind: processor
+    types: [transform, filter]
+    upstream: v0.161.0
+    remove_in: v2.22.0
+    match:
+      check: transform_removed_options
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: this processor uses an option that upstream removed, so the
+      configuration will fail to start. Replace the Base64Decode converter with Decode(value,
+      "base64"), which this version already supports (v0.161.0), and replace the transform
+      processor's flatten_data option with flatten.log after the upgrade (v0.165.0). Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {log_statements: ['set(log.body, Base64Decode(log.body))']}
+        - {log_statements: ['set(log.body, Base64Decode (log.body))']}
+        - {log_statements: ["set(log.body, Base64Decode\n(log.body))"]}
+        - {log_statements: [{context: log, statements: ['set(log.attributes["raw"], Base64Decode(log.attributes["encoded"]))']}]}
+        - {logs: {log_record: ['IsMatch(Base64Decode(body), "debug")']}}
+        - {flatten_data: true}
+      quiet:
+        - {log_statements: ['set(log.body, Decode(log.body, "base64"))']}
+        - {error_mode: ignore}
 
   - id: hostmetrics-cpu-attribute
     kind: receiver
@@ -129,7 +295,7 @@ changes:
       check: hostmetrics_cpu_attribute
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: from v0.157.0, the hostmetrics CPU scraper reports
+      v0.151.0 to v0.166.0: from v0.157.0, the hostmetrics CPU scraper reports
       system.cpu.time and system.cpu.utilization without the cpu attribute unless it is listed, so
       per-CPU series are combined. To keep them, set attributes: [cpu, state] on system.cpu.time,
       and on system.cpu.utilization if it is enabled. Details:
@@ -153,6 +319,50 @@ changes:
                 system.cpu.time: {enabled: false}
         - scrapers: {memory: null}
 
+  - id: prometheus-exporter-resource-to-telemetry
+    kind: exporter
+    types: [prometheus]
+    upstream: v0.166.0
+    remove_in: v2.22.0
+    match:
+      check: prometheus_resource_to_telemetry
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: from v0.166.0, the prometheus exporter rejects any
+      resource_to_telemetry_conversion setting while the exporter.prometheus.DisableResourceToTelemetryConversion
+      feature gate is on, which it is by default, so this configuration will fail to start. After
+      the upgrade, replace resource_to_telemetry_conversion with resource_constant_labels, or pass
+      --feature-gates=-exporter.prometheus.DisableResourceToTelemetryConversion to keep it for now.
+      Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {endpoint: "0.0.0.0:8889", resource_to_telemetry_conversion: {enabled: true}}
+        - {endpoint: "0.0.0.0:8889", resource_to_telemetry_conversion: {exclude_service_attributes: true}}
+      quiet:
+        - {endpoint: "0.0.0.0:8889", resource_to_telemetry_conversion: {enabled: false}}
+        - {endpoint: "0.0.0.0:8889"}
+
+  - id: failover-removed-options
+    kind: connector
+    types: [failover]
+    upstream: v0.157.0
+    remove_in: v2.22.0
+    match:
+      check: failover_removed_options
+    message: >-
+      Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
+      v0.151.0 to v0.166.0: from v0.157.0, the failover connector no longer accepts retry_gap and
+      max_retries, so this configuration will fail to start. Remove them; retry_interval sets how
+      often the connector retries a higher-priority pipeline. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {priority_levels: [[traces/primary], [traces/backup]], retry_gap: 30s}
+        - {priority_levels: [[traces/primary], [traces/backup]], max_retries: 10}
+      quiet:
+        - {priority_levels: [[traces/primary], [traces/backup]], retry_interval: 5m}
+
   - id: prometheus-exporter-suffixes
     kind: exporter
     types: [prometheus]
@@ -164,7 +374,7 @@ changes:
         - {path: [translation_strategy], absent: true}
     message: >-
       Upcoming change in Observe Agent v2.20.0, which updates the OpenTelemetry Collector from
-      v0.151.0 to v0.164.1: from v0.154.0, the prometheus exporter ignores
+      v0.151.0 to v0.166.0: from v0.154.0, the prometheus exporter ignores
       add_metric_suffixes and adds type and unit suffixes, such as _total, to metric names. To keep
       names without suffixes, replace add_metric_suffixes: false with translation_strategy:
       UnderscoreEscapingWithoutSuffixes, which this version already supports. Details:

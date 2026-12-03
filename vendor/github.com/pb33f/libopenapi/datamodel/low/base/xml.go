@@ -1,14 +1,17 @@
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
+// SPDX-License-Identifier: MIT
+
 package base
 
 import (
 	"context"
 	"hash/maphash"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
 
 // XML represents a low-level representation of an XML object defined by all versions of OpenAPI.
@@ -31,19 +34,33 @@ type XML struct {
 	RootNode   *yaml.Node
 	index      *index.SpecIndex
 	context    context.Context
+	nodeStore  low.NodeLines
+	reference  low.Reference
 	*low.Reference
 	low.NodeMap
 }
 
 // Build will extract extensions from the XML instance.
 func (x *XML) Build(root *yaml.Node, idx *index.SpecIndex) error {
+	x.reference = low.Reference{}
+	x.Reference = &x.reference
+	x.nodeStore = low.NodeLines{}
+	x.Nodes = &x.nodeStore
+	x.index = idx
+	if root == nil {
+		x.RootNode = nil
+		x.Extensions = nil
+		return nil
+	}
 	root = utils.NodeAlias(root)
 	utils.CheckForMergeNodes(root)
 	x.RootNode = root
-	x.Reference = new(low.Reference)
-	x.Nodes = low.ExtractNodes(nil, root)
+	if len(root.Content) > 0 {
+		x.NodeMap.ExtractNodes(root, false)
+	} else {
+		x.AddNode(root.Line, root)
+	}
 	x.Extensions = low.ExtractExtensions(root)
-	x.index = idx
 	return nil
 }
 
@@ -66,26 +83,24 @@ func (x *XML) GetIndex() *index.SpecIndex {
 func (x *XML) Hash() uint64 {
 	return low.WithHasher(func(h *maphash.Hash) uint64 {
 		if !x.Name.IsEmpty() {
-			h.WriteString(x.Name.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "name", x.Name.Value)
 		}
 		if !x.Namespace.IsEmpty() {
-			h.WriteString(x.Namespace.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "namespace", x.Namespace.Value)
 		}
 		if !x.Prefix.IsEmpty() {
-			h.WriteString(x.Prefix.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "prefix", x.Prefix.Value)
 		}
 		if !x.Attribute.IsEmpty() {
+			low.HashLabel(h, "attribute")
 			low.HashBool(h, x.Attribute.Value)
 			h.WriteByte(low.HASH_PIPE)
 		}
 		if !x.NodeType.IsEmpty() {
-			h.WriteString(x.NodeType.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "nodeType", x.NodeType.Value)
 		}
 		if !x.Wrapped.IsEmpty() {
+			low.HashLabel(h, "wrapped")
 			low.HashBool(h, x.Wrapped.Value)
 			h.WriteByte(low.HASH_PIPE)
 		}

@@ -10,6 +10,46 @@ import (
 	"github.com/aws/smithy-go/middleware"
 )
 
+type validateOpAssociateGatewayWithCluster struct {
+}
+
+func (*validateOpAssociateGatewayWithCluster) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpAssociateGatewayWithCluster) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*AssociateGatewayWithClusterInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpAssociateGatewayWithClusterInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpContinueServiceDeployment struct {
+}
+
+func (*validateOpContinueServiceDeployment) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpContinueServiceDeployment) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*ContinueServiceDeploymentInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpContinueServiceDeploymentInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
 type validateOpCreateCapacityProvider struct {
 }
 
@@ -50,6 +90,26 @@ func (m *validateOpCreateCluster) HandleInitialize(ctx context.Context, in middl
 	return next.HandleInitialize(ctx, in)
 }
 
+type validateOpCreateDaemon struct {
+}
+
+func (*validateOpCreateDaemon) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpCreateDaemon) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*CreateDaemonInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpCreateDaemonInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
 type validateOpCreateExpressGatewayService struct {
 }
 
@@ -65,6 +125,26 @@ func (m *validateOpCreateExpressGatewayService) HandleInitialize(ctx context.Con
 		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
 	}
 	if err := validateOpCreateExpressGatewayServiceInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpCreateGateway struct {
+}
+
+func (*validateOpCreateGateway) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpCreateGateway) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*CreateGatewayInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpCreateGatewayInput(input); err != nil {
 		return out, metadata, err
 	}
 	return next.HandleInitialize(ctx, in)
@@ -190,6 +270,46 @@ func (m *validateOpDeleteCluster) HandleInitialize(ctx context.Context, in middl
 	return next.HandleInitialize(ctx, in)
 }
 
+type validateOpDeleteDaemon struct {
+}
+
+func (*validateOpDeleteDaemon) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDeleteDaemon) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DeleteDaemonInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDeleteDaemonInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDeleteDaemonTaskDefinition struct {
+}
+
+func (*validateOpDeleteDaemonTaskDefinition) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDeleteDaemonTaskDefinition) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DeleteDaemonTaskDefinitionInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDeleteDaemonTaskDefinitionInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
 type validateOpDeleteExpressGatewayService struct {
 }
 
@@ -205,6 +325,26 @@ func (m *validateOpDeleteExpressGatewayService) HandleInitialize(ctx context.Con
 		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
 	}
 	if err := validateOpDeleteExpressGatewayServiceInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDeleteGateway struct {
+}
+
+func (*validateOpDeleteGateway) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDeleteGateway) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DeleteGatewayInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDeleteGatewayInput(input); err != nil {
 		return out, metadata, err
 	}
 	return next.HandleInitialize(ctx, in)
@@ -330,6 +470,86 @@ func (m *validateOpDescribeContainerInstances) HandleInitialize(ctx context.Cont
 	return next.HandleInitialize(ctx, in)
 }
 
+type validateOpDescribeDaemonDeployments struct {
+}
+
+func (*validateOpDescribeDaemonDeployments) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeDaemonDeployments) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeDaemonDeploymentsInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeDaemonDeploymentsInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDescribeDaemon struct {
+}
+
+func (*validateOpDescribeDaemon) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeDaemon) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeDaemonInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeDaemonInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDescribeDaemonRevisions struct {
+}
+
+func (*validateOpDescribeDaemonRevisions) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeDaemonRevisions) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeDaemonRevisionsInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeDaemonRevisionsInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDescribeDaemonTaskDefinition struct {
+}
+
+func (*validateOpDescribeDaemonTaskDefinition) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeDaemonTaskDefinition) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeDaemonTaskDefinitionInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeDaemonTaskDefinitionInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
 type validateOpDescribeExpressGatewayService struct {
 }
 
@@ -345,6 +565,66 @@ func (m *validateOpDescribeExpressGatewayService) HandleInitialize(ctx context.C
 		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
 	}
 	if err := validateOpDescribeExpressGatewayServiceInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDescribeGateway struct {
+}
+
+func (*validateOpDescribeGateway) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeGateway) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeGatewayInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeGatewayInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDescribeGatewayResources struct {
+}
+
+func (*validateOpDescribeGatewayResources) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeGatewayResources) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeGatewayResourcesInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeGatewayResourcesInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpDescribeGatewayRoute struct {
+}
+
+func (*validateOpDescribeGatewayRoute) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDescribeGatewayRoute) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DescribeGatewayRouteInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDescribeGatewayRouteInput(input); err != nil {
 		return out, metadata, err
 	}
 	return next.HandleInitialize(ctx, in)
@@ -470,6 +750,26 @@ func (m *validateOpDescribeTasks) HandleInitialize(ctx context.Context, in middl
 	return next.HandleInitialize(ctx, in)
 }
 
+type validateOpDisassociateGatewayFromCluster struct {
+}
+
+func (*validateOpDisassociateGatewayFromCluster) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpDisassociateGatewayFromCluster) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*DisassociateGatewayFromClusterInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpDisassociateGatewayFromClusterInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
 type validateOpExecuteCommand struct {
 }
 
@@ -525,6 +825,26 @@ func (m *validateOpListAttributes) HandleInitialize(ctx context.Context, in midd
 		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
 	}
 	if err := validateOpListAttributesInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpListDaemonDeployments struct {
+}
+
+func (*validateOpListDaemonDeployments) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpListDaemonDeployments) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*ListDaemonDeploymentsInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpListDaemonDeploymentsInput(input); err != nil {
 		return out, metadata, err
 	}
 	return next.HandleInitialize(ctx, in)
@@ -685,6 +1005,26 @@ func (m *validateOpRegisterContainerInstance) HandleInitialize(ctx context.Conte
 		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
 	}
 	if err := validateOpRegisterContainerInstanceInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpRegisterDaemonTaskDefinition struct {
+}
+
+func (*validateOpRegisterDaemonTaskDefinition) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpRegisterDaemonTaskDefinition) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*RegisterDaemonTaskDefinitionInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpRegisterDaemonTaskDefinitionInput(input); err != nil {
 		return out, metadata, err
 	}
 	return next.HandleInitialize(ctx, in)
@@ -970,6 +1310,26 @@ func (m *validateOpUpdateContainerInstancesState) HandleInitialize(ctx context.C
 	return next.HandleInitialize(ctx, in)
 }
 
+type validateOpUpdateDaemon struct {
+}
+
+func (*validateOpUpdateDaemon) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpUpdateDaemon) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*UpdateDaemonInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpUpdateDaemonInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
 type validateOpUpdateExpressGatewayService struct {
 }
 
@@ -985,6 +1345,26 @@ func (m *validateOpUpdateExpressGatewayService) HandleInitialize(ctx context.Con
 		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
 	}
 	if err := validateOpUpdateExpressGatewayServiceInput(input); err != nil {
+		return out, metadata, err
+	}
+	return next.HandleInitialize(ctx, in)
+}
+
+type validateOpUpdateGateway struct {
+}
+
+func (*validateOpUpdateGateway) ID() string {
+	return "OperationInputValidation"
+}
+
+func (m *validateOpUpdateGateway) HandleInitialize(ctx context.Context, in middleware.InitializeInput, next middleware.InitializeHandler) (
+	out middleware.InitializeOutput, metadata middleware.Metadata, err error,
+) {
+	input, ok := in.Parameters.(*UpdateGatewayInput)
+	if !ok {
+		return out, metadata, fmt.Errorf("unknown input parameters type %T", in.Parameters)
+	}
+	if err := validateOpUpdateGatewayInput(input); err != nil {
 		return out, metadata, err
 	}
 	return next.HandleInitialize(ctx, in)
@@ -1070,6 +1450,14 @@ func (m *validateOpUpdateTaskSet) HandleInitialize(ctx context.Context, in middl
 	return next.HandleInitialize(ctx, in)
 }
 
+func addOpAssociateGatewayWithClusterValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpAssociateGatewayWithCluster{}, middleware.After)
+}
+
+func addOpContinueServiceDeploymentValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpContinueServiceDeployment{}, middleware.After)
+}
+
 func addOpCreateCapacityProviderValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpCreateCapacityProvider{}, middleware.After)
 }
@@ -1078,8 +1466,16 @@ func addOpCreateClusterValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpCreateCluster{}, middleware.After)
 }
 
+func addOpCreateDaemonValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpCreateDaemon{}, middleware.After)
+}
+
 func addOpCreateExpressGatewayServiceValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpCreateExpressGatewayService{}, middleware.After)
+}
+
+func addOpCreateGatewayValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpCreateGateway{}, middleware.After)
 }
 
 func addOpCreateServiceValidationMiddleware(stack *middleware.Stack) error {
@@ -1106,8 +1502,20 @@ func addOpDeleteClusterValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpDeleteCluster{}, middleware.After)
 }
 
+func addOpDeleteDaemonValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDeleteDaemon{}, middleware.After)
+}
+
+func addOpDeleteDaemonTaskDefinitionValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDeleteDaemonTaskDefinition{}, middleware.After)
+}
+
 func addOpDeleteExpressGatewayServiceValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpDeleteExpressGatewayService{}, middleware.After)
+}
+
+func addOpDeleteGatewayValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDeleteGateway{}, middleware.After)
 }
 
 func addOpDeleteServiceValidationMiddleware(stack *middleware.Stack) error {
@@ -1134,8 +1542,36 @@ func addOpDescribeContainerInstancesValidationMiddleware(stack *middleware.Stack
 	return stack.Initialize.Add(&validateOpDescribeContainerInstances{}, middleware.After)
 }
 
+func addOpDescribeDaemonDeploymentsValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeDaemonDeployments{}, middleware.After)
+}
+
+func addOpDescribeDaemonValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeDaemon{}, middleware.After)
+}
+
+func addOpDescribeDaemonRevisionsValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeDaemonRevisions{}, middleware.After)
+}
+
+func addOpDescribeDaemonTaskDefinitionValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeDaemonTaskDefinition{}, middleware.After)
+}
+
 func addOpDescribeExpressGatewayServiceValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpDescribeExpressGatewayService{}, middleware.After)
+}
+
+func addOpDescribeGatewayValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeGateway{}, middleware.After)
+}
+
+func addOpDescribeGatewayResourcesValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeGatewayResources{}, middleware.After)
+}
+
+func addOpDescribeGatewayRouteValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDescribeGatewayRoute{}, middleware.After)
 }
 
 func addOpDescribeServiceDeploymentsValidationMiddleware(stack *middleware.Stack) error {
@@ -1162,6 +1598,10 @@ func addOpDescribeTasksValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpDescribeTasks{}, middleware.After)
 }
 
+func addOpDisassociateGatewayFromClusterValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpDisassociateGatewayFromCluster{}, middleware.After)
+}
+
 func addOpExecuteCommandValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpExecuteCommand{}, middleware.After)
 }
@@ -1172,6 +1612,10 @@ func addOpGetTaskProtectionValidationMiddleware(stack *middleware.Stack) error {
 
 func addOpListAttributesValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpListAttributes{}, middleware.After)
+}
+
+func addOpListDaemonDeploymentsValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpListDaemonDeployments{}, middleware.After)
 }
 
 func addOpListServiceDeploymentsValidationMiddleware(stack *middleware.Stack) error {
@@ -1204,6 +1648,10 @@ func addOpPutClusterCapacityProvidersValidationMiddleware(stack *middleware.Stac
 
 func addOpRegisterContainerInstanceValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpRegisterContainerInstance{}, middleware.After)
+}
+
+func addOpRegisterDaemonTaskDefinitionValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpRegisterDaemonTaskDefinition{}, middleware.After)
 }
 
 func addOpRegisterTaskDefinitionValidationMiddleware(stack *middleware.Stack) error {
@@ -1262,8 +1710,16 @@ func addOpUpdateContainerInstancesStateValidationMiddleware(stack *middleware.St
 	return stack.Initialize.Add(&validateOpUpdateContainerInstancesState{}, middleware.After)
 }
 
+func addOpUpdateDaemonValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpUpdateDaemon{}, middleware.After)
+}
+
 func addOpUpdateExpressGatewayServiceValidationMiddleware(stack *middleware.Stack) error {
 	return stack.Initialize.Add(&validateOpUpdateExpressGatewayService{}, middleware.After)
+}
+
+func addOpUpdateGatewayValidationMiddleware(stack *middleware.Stack) error {
+	return stack.Initialize.Add(&validateOpUpdateGateway{}, middleware.After)
 }
 
 func addOpUpdateServiceValidationMiddleware(stack *middleware.Stack) error {
@@ -1626,6 +2082,144 @@ func validateCreateManagedInstancesProviderConfiguration(v *types.CreateManagedI
 	}
 }
 
+func validateDaemonContainerDefinition(v *types.DaemonContainerDefinition) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DaemonContainerDefinition"}
+	if v.Image == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Image"))
+	}
+	if v.RepositoryCredentials != nil {
+		if err := validateRepositoryCredentials(v.RepositoryCredentials); err != nil {
+			invalidParams.AddNested("RepositoryCredentials", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.HealthCheck != nil {
+		if err := validateHealthCheck(v.HealthCheck); err != nil {
+			invalidParams.AddNested("HealthCheck", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.EnvironmentFiles != nil {
+		if err := validateEnvironmentFiles(v.EnvironmentFiles); err != nil {
+			invalidParams.AddNested("EnvironmentFiles", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.Secrets != nil {
+		if err := validateSecretList(v.Secrets); err != nil {
+			invalidParams.AddNested("Secrets", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.LogConfiguration != nil {
+		if err := validateLogConfiguration(v.LogConfiguration); err != nil {
+			invalidParams.AddNested("LogConfiguration", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.FirelensConfiguration != nil {
+		if err := validateFirelensConfiguration(v.FirelensConfiguration); err != nil {
+			invalidParams.AddNested("FirelensConfiguration", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.Ulimits != nil {
+		if err := validateUlimitList(v.Ulimits); err != nil {
+			invalidParams.AddNested("Ulimits", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.LinuxParameters != nil {
+		if err := validateDaemonLinuxParameters(v.LinuxParameters); err != nil {
+			invalidParams.AddNested("LinuxParameters", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.DependsOn != nil {
+		if err := validateContainerDependencies(v.DependsOn); err != nil {
+			invalidParams.AddNested("DependsOn", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.RestartPolicy != nil {
+		if err := validateContainerRestartPolicy(v.RestartPolicy); err != nil {
+			invalidParams.AddNested("RestartPolicy", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateDaemonContainerDefinitionList(v []types.DaemonContainerDefinition) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DaemonContainerDefinitionList"}
+	for i := range v {
+		if err := validateDaemonContainerDefinition(&v[i]); err != nil {
+			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateDaemonLinuxParameters(v *types.DaemonLinuxParameters) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DaemonLinuxParameters"}
+	if v.Devices != nil {
+		if err := validateDevicesList(v.Devices); err != nil {
+			invalidParams.AddNested("Devices", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.Tmpfs != nil {
+		if err := validateTmpfsList(v.Tmpfs); err != nil {
+			invalidParams.AddNested("Tmpfs", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateDaemonVolume(v *types.DaemonVolume) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DaemonVolume"}
+	if v.LogDriverVolumeConfiguration != nil {
+		if err := validateLogDriverVolumeConfiguration(v.LogDriverVolumeConfiguration); err != nil {
+			invalidParams.AddNested("LogDriverVolumeConfiguration", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateDaemonVolumeList(v []types.DaemonVolume) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DaemonVolumeList"}
+	for i := range v {
+		if err := validateDaemonVolume(&v[i]); err != nil {
+			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateDeploymentAlarms(v *types.DeploymentAlarms) error {
 	if v == nil {
 		return nil
@@ -1646,6 +2240,11 @@ func validateDeploymentCircuitBreaker(v *types.DeploymentCircuitBreaker) error {
 		return nil
 	}
 	invalidParams := smithy.InvalidParamsError{Context: "DeploymentCircuitBreaker"}
+	if v.ThresholdConfiguration != nil {
+		if err := validateThresholdConfiguration(v.ThresholdConfiguration); err != nil {
+			invalidParams.AddNested("ThresholdConfiguration", err.(smithy.InvalidParamsError))
+		}
+	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
 	} else {
@@ -1668,6 +2267,11 @@ func validateDeploymentConfiguration(v *types.DeploymentConfiguration) error {
 			invalidParams.AddNested("Alarms", err.(smithy.InvalidParamsError))
 		}
 	}
+	if v.EarlySuccessCriteria != nil {
+		if err := validateDeploymentEarlySuccessCriteria(v.EarlySuccessCriteria); err != nil {
+			invalidParams.AddNested("EarlySuccessCriteria", err.(smithy.InvalidParamsError))
+		}
+	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
 	} else {
@@ -1683,6 +2287,18 @@ func validateDeploymentController(v *types.DeploymentController) error {
 	if len(v.Type) == 0 {
 		invalidParams.Add(smithy.NewErrParamRequired("Type"))
 	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateDeploymentEarlySuccessCriteria(v *types.DeploymentEarlySuccessCriteria) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DeploymentEarlySuccessCriteria"}
 	if invalidParams.Len() > 0 {
 		return invalidParams
 	} else {
@@ -1917,6 +2533,143 @@ func validateFSxWindowsFileServerVolumeConfiguration(v *types.FSxWindowsFileServ
 	}
 }
 
+func validateGatewayAlbTestTrafficRules(v *types.GatewayAlbTestTrafficRules) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayAlbTestTrafficRules"}
+	if v.Header != nil {
+		if err := validateGatewayTestTrafficHeader(v.Header); err != nil {
+			invalidParams.AddNested("Header", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayConfiguration(v types.GatewayConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayConfiguration"}
+	switch uv := v.(type) {
+	case *types.GatewayConfigurationMemberHostSharedAlb:
+		if err := validateHostSharedAlbConfiguration(&uv.Value); err != nil {
+			invalidParams.AddNested("[hostSharedAlb]", err.(smithy.InvalidParamsError))
+		}
+
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayConnector(v *types.GatewayConnector) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayConnector"}
+	if v.PortName == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("PortName"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayConnectorList(v []types.GatewayConnector) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayConnectorList"}
+	for i := range v {
+		if err := validateGatewayConnector(&v[i]); err != nil {
+			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayElbAccessLogConfiguration(v *types.GatewayElbAccessLogConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayElbAccessLogConfiguration"}
+	if v.Destination != nil {
+		if err := validateGatewayElbAccessLogDestination(v.Destination); err != nil {
+			invalidParams.AddNested("Destination", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayElbAccessLogDestination(v types.GatewayElbAccessLogDestination) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayElbAccessLogDestination"}
+	switch uv := v.(type) {
+	case *types.GatewayElbAccessLogDestinationMemberS3:
+		if err := validateGatewayElbAccessLogS3Destination(&uv.Value); err != nil {
+			invalidParams.AddNested("[s3]", err.(smithy.InvalidParamsError))
+		}
+
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayElbAccessLogS3Destination(v *types.GatewayElbAccessLogS3Destination) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayElbAccessLogS3Destination"}
+	if v.Bucket == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Bucket"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateGatewayTestTrafficHeader(v *types.GatewayTestTrafficHeader) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "GatewayTestTrafficHeader"}
+	if v.Name == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Name"))
+	}
+	if v.Values == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Values"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateHealthCheck(v *types.HealthCheck) error {
 	if v == nil {
 		return nil
@@ -1958,6 +2711,28 @@ func validateHostEntryList(v []types.HostEntry) error {
 	for i := range v {
 		if err := validateHostEntry(&v[i]); err != nil {
 			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateHostSharedAlbConfiguration(v *types.HostSharedAlbConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "HostSharedAlbConfiguration"}
+	if v.AccessLogs != nil {
+		if err := validateGatewayElbAccessLogConfiguration(v.AccessLogs); err != nil {
+			invalidParams.AddNested("AccessLogs", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.TestTrafficRules != nil {
+		if err := validateGatewayAlbTestTrafficRules(v.TestTrafficRules); err != nil {
+			invalidParams.AddNested("TestTrafficRules", err.(smithy.InvalidParamsError))
 		}
 	}
 	if invalidParams.Len() > 0 {
@@ -2110,6 +2885,21 @@ func validateLogConfiguration(v *types.LogConfiguration) error {
 	}
 }
 
+func validateLogDriverVolumeConfiguration(v *types.LogDriverVolumeConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "LogDriverVolumeConfiguration"}
+	if len(v.Driver) == 0 {
+		invalidParams.Add(smithy.NewErrParamRequired("Driver"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateManagedAgentStateChange(v *types.ManagedAgentStateChange) error {
 	if v == nil {
 		return nil
@@ -2163,6 +2953,58 @@ func validateMemoryMiBRequest(v *types.MemoryMiBRequest) error {
 	}
 }
 
+func validateMetricConfiguration(v *types.MetricConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "MetricConfiguration"}
+	if v.MetricNames == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("MetricNames"))
+	}
+	if v.ResolutionSeconds == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("ResolutionSeconds"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateMetricConfigurationList(v []types.MetricConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "MetricConfigurationList"}
+	for i := range v {
+		if err := validateMetricConfiguration(&v[i]); err != nil {
+			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateMonitoringConfiguration(v *types.MonitoringConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "MonitoringConfiguration"}
+	if v.MetricConfigurations != nil {
+		if err := validateMetricConfigurationList(v.MetricConfigurations); err != nil {
+			invalidParams.AddNested("MetricConfigurations", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateNetworkConfiguration(v *types.NetworkConfiguration) error {
 	if v == nil {
 		return nil
@@ -2172,6 +3014,21 @@ func validateNetworkConfiguration(v *types.NetworkConfiguration) error {
 		if err := validateAwsVpcConfiguration(v.AwsvpcConfiguration); err != nil {
 			invalidParams.AddNested("AwsvpcConfiguration", err.(smithy.InvalidParamsError))
 		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateNvidiaMpsAllocation(v *types.NvidiaMpsAllocation) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "NvidiaMpsAllocation"}
+	if v.Memory == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Memory"))
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -2250,11 +3107,13 @@ func validateResourceRequirement(v *types.ResourceRequirement) error {
 		return nil
 	}
 	invalidParams := smithy.InvalidParamsError{Context: "ResourceRequirement"}
-	if v.Value == nil {
-		invalidParams.Add(smithy.NewErrParamRequired("Value"))
-	}
 	if len(v.Type) == 0 {
 		invalidParams.Add(smithy.NewErrParamRequired("Type"))
+	}
+	if v.SharingStrategy != nil {
+		if err := validateSharingStrategy(v.SharingStrategy); err != nil {
+			invalidParams.AddNested("SharingStrategy", err.(smithy.InvalidParamsError))
+		}
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -2272,6 +3131,21 @@ func validateResourceRequirements(v []types.ResourceRequirement) error {
 		if err := validateResourceRequirement(&v[i]); err != nil {
 			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
 		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateS3FilesVolumeConfiguration(v *types.S3FilesVolumeConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "S3FilesVolumeConfiguration"}
+	if v.FileSystemArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("FileSystemArn"))
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -2562,6 +3436,25 @@ func validateServiceVolumeConfigurations(v []types.ServiceVolumeConfiguration) e
 	}
 }
 
+func validateSharingStrategy(v types.SharingStrategy) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "SharingStrategy"}
+	switch uv := v.(type) {
+	case *types.SharingStrategyMemberNvidiaMps:
+		if err := validateNvidiaMpsAllocation(&uv.Value); err != nil {
+			invalidParams.AddNested("[nvidiaMps]", err.(smithy.InvalidParamsError))
+		}
+
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateTaskManagedEBSVolumeConfiguration(v *types.TaskManagedEBSVolumeConfiguration) error {
 	if v == nil {
 		return nil
@@ -2661,6 +3554,21 @@ func validateTaskVolumeConfigurations(v []types.TaskVolumeConfiguration) error {
 	}
 }
 
+func validateThresholdConfiguration(v *types.ThresholdConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "ThresholdConfiguration"}
+	if len(v.Type) == 0 {
+		invalidParams.Add(smithy.NewErrParamRequired("Type"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateTmpfs(v *types.Tmpfs) error {
 	if v == nil {
 		return nil
@@ -2693,6 +3601,21 @@ func validateTmpfsList(v []types.Tmpfs) error {
 	}
 }
 
+func validateTrustedExecutionConfiguration(v *types.TrustedExecutionConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "TrustedExecutionConfiguration"}
+	if len(v.IsolationMode) == 0 {
+		invalidParams.Add(smithy.NewErrParamRequired("IsolationMode"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateUlimit(v *types.Ulimit) error {
 	if v == nil {
 		return nil
@@ -2717,6 +3640,47 @@ func validateUlimitList(v []types.Ulimit) error {
 		if err := validateUlimit(&v[i]); err != nil {
 			invalidParams.AddNested(fmt.Sprintf("[%d]", i), err.(smithy.InvalidParamsError))
 		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateUpdateGatewayAlbConfiguration(v *types.UpdateGatewayAlbConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "UpdateGatewayAlbConfiguration"}
+	if v.AccessLogs != nil {
+		if err := validateGatewayElbAccessLogConfiguration(v.AccessLogs); err != nil {
+			invalidParams.AddNested("AccessLogs", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.TestTrafficRules != nil {
+		if err := validateGatewayAlbTestTrafficRules(v.TestTrafficRules); err != nil {
+			invalidParams.AddNested("TestTrafficRules", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateUpdateGatewayConfiguration(v types.UpdateGatewayConfiguration) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "UpdateGatewayConfiguration"}
+	switch uv := v.(type) {
+	case *types.UpdateGatewayConfigurationMemberHostSharedAlb:
+		if err := validateUpdateGatewayAlbConfiguration(&uv.Value); err != nil {
+			invalidParams.AddNested("[hostSharedAlb]", err.(smithy.InvalidParamsError))
+		}
+
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -2770,6 +3734,11 @@ func validateVolume(v *types.Volume) error {
 	if v.EfsVolumeConfiguration != nil {
 		if err := validateEFSVolumeConfiguration(v.EfsVolumeConfiguration); err != nil {
 			invalidParams.AddNested("EfsVolumeConfiguration", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.S3filesVolumeConfiguration != nil {
+		if err := validateS3FilesVolumeConfiguration(v.S3filesVolumeConfiguration); err != nil {
+			invalidParams.AddNested("S3filesVolumeConfiguration", err.(smithy.InvalidParamsError))
 		}
 	}
 	if v.FsxWindowsFileServerVolumeConfiguration != nil {
@@ -2839,6 +3808,42 @@ func validateVpcLatticeConfigurations(v []types.VpcLatticeConfiguration) error {
 	}
 }
 
+func validateOpAssociateGatewayWithClusterInput(v *AssociateGatewayWithClusterInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "AssociateGatewayWithClusterInput"}
+	if v.Gateway == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Gateway"))
+	}
+	if v.Cluster == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Cluster"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpContinueServiceDeploymentInput(v *ContinueServiceDeploymentInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "ContinueServiceDeploymentInput"}
+	if v.ServiceDeploymentArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("ServiceDeploymentArn"))
+	}
+	if v.HookId == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("HookId"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpCreateCapacityProviderInput(v *CreateCapacityProviderInput) error {
 	if v == nil {
 		return nil
@@ -2886,22 +3891,63 @@ func validateOpCreateClusterInput(v *CreateClusterInput) error {
 	}
 }
 
+func validateOpCreateDaemonInput(v *CreateDaemonInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "CreateDaemonInput"}
+	if v.DaemonName == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonName"))
+	}
+	if v.DaemonTaskDefinitionArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonTaskDefinitionArn"))
+	}
+	if v.CapacityProviderArns == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("CapacityProviderArns"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpCreateExpressGatewayServiceInput(v *CreateExpressGatewayServiceInput) error {
 	if v == nil {
 		return nil
 	}
 	invalidParams := smithy.InvalidParamsError{Context: "CreateExpressGatewayServiceInput"}
-	if v.ExecutionRoleArn == nil {
-		invalidParams.Add(smithy.NewErrParamRequired("ExecutionRoleArn"))
+	if v.InfrastructureRoleArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("InfrastructureRoleArn"))
+	}
+	if v.PrimaryContainer != nil {
+		if err := validateExpressGatewayContainer(v.PrimaryContainer); err != nil {
+			invalidParams.AddNested("PrimaryContainer", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpCreateGatewayInput(v *CreateGatewayInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "CreateGatewayInput"}
+	if v.Name == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Name"))
 	}
 	if v.InfrastructureRoleArn == nil {
 		invalidParams.Add(smithy.NewErrParamRequired("InfrastructureRoleArn"))
 	}
-	if v.PrimaryContainer == nil {
-		invalidParams.Add(smithy.NewErrParamRequired("PrimaryContainer"))
-	} else if v.PrimaryContainer != nil {
-		if err := validateExpressGatewayContainer(v.PrimaryContainer); err != nil {
-			invalidParams.AddNested("PrimaryContainer", err.(smithy.InvalidParamsError))
+	if v.Configuration == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Configuration"))
+	} else if v.Configuration != nil {
+		if err := validateGatewayConfiguration(v.Configuration); err != nil {
+			invalidParams.AddNested("Configuration", err.(smithy.InvalidParamsError))
 		}
 	}
 	if invalidParams.Len() > 0 {
@@ -2952,6 +3998,16 @@ func validateOpCreateServiceInput(v *CreateServiceInput) error {
 	if v.VpcLatticeConfigurations != nil {
 		if err := validateVpcLatticeConfigurations(v.VpcLatticeConfigurations); err != nil {
 			invalidParams.AddNested("VpcLatticeConfigurations", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.GatewayConnectors != nil {
+		if err := validateGatewayConnectorList(v.GatewayConnectors); err != nil {
+			invalidParams.AddNested("GatewayConnectors", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.Monitoring != nil {
+		if err := validateMonitoringConfiguration(v.Monitoring); err != nil {
+			invalidParams.AddNested("Monitoring", err.(smithy.InvalidParamsError))
 		}
 	}
 	if invalidParams.Len() > 0 {
@@ -3056,6 +4112,36 @@ func validateOpDeleteClusterInput(v *DeleteClusterInput) error {
 	}
 }
 
+func validateOpDeleteDaemonInput(v *DeleteDaemonInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DeleteDaemonInput"}
+	if v.DaemonArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonArn"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDeleteDaemonTaskDefinitionInput(v *DeleteDaemonTaskDefinitionInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DeleteDaemonTaskDefinitionInput"}
+	if v.DaemonTaskDefinition == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonTaskDefinition"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpDeleteExpressGatewayServiceInput(v *DeleteExpressGatewayServiceInput) error {
 	if v == nil {
 		return nil
@@ -3063,6 +4149,21 @@ func validateOpDeleteExpressGatewayServiceInput(v *DeleteExpressGatewayServiceIn
 	invalidParams := smithy.InvalidParamsError{Context: "DeleteExpressGatewayServiceInput"}
 	if v.ServiceArn == nil {
 		invalidParams.Add(smithy.NewErrParamRequired("ServiceArn"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDeleteGatewayInput(v *DeleteGatewayInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DeleteGatewayInput"}
+	if v.Gateway == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Gateway"))
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -3167,6 +4268,66 @@ func validateOpDescribeContainerInstancesInput(v *DescribeContainerInstancesInpu
 	}
 }
 
+func validateOpDescribeDaemonDeploymentsInput(v *DescribeDaemonDeploymentsInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeDaemonDeploymentsInput"}
+	if v.DaemonDeploymentArns == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonDeploymentArns"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDescribeDaemonInput(v *DescribeDaemonInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeDaemonInput"}
+	if v.DaemonArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonArn"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDescribeDaemonRevisionsInput(v *DescribeDaemonRevisionsInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeDaemonRevisionsInput"}
+	if v.DaemonRevisionArns == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonRevisionArns"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDescribeDaemonTaskDefinitionInput(v *DescribeDaemonTaskDefinitionInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeDaemonTaskDefinitionInput"}
+	if v.DaemonTaskDefinition == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonTaskDefinition"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpDescribeExpressGatewayServiceInput(v *DescribeExpressGatewayServiceInput) error {
 	if v == nil {
 		return nil
@@ -3174,6 +4335,51 @@ func validateOpDescribeExpressGatewayServiceInput(v *DescribeExpressGatewayServi
 	invalidParams := smithy.InvalidParamsError{Context: "DescribeExpressGatewayServiceInput"}
 	if v.ServiceArn == nil {
 		invalidParams.Add(smithy.NewErrParamRequired("ServiceArn"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDescribeGatewayInput(v *DescribeGatewayInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeGatewayInput"}
+	if v.Gateway == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Gateway"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDescribeGatewayResourcesInput(v *DescribeGatewayResourcesInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeGatewayResourcesInput"}
+	if v.Gateway == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Gateway"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpDescribeGatewayRouteInput(v *DescribeGatewayRouteInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DescribeGatewayRouteInput"}
+	if v.GatewayRouteArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("GatewayRouteArn"))
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -3275,6 +4481,24 @@ func validateOpDescribeTasksInput(v *DescribeTasksInput) error {
 	}
 }
 
+func validateOpDisassociateGatewayFromClusterInput(v *DisassociateGatewayFromClusterInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "DisassociateGatewayFromClusterInput"}
+	if v.Gateway == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Gateway"))
+	}
+	if v.Cluster == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Cluster"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpExecuteCommandInput(v *ExecuteCommandInput) error {
 	if v == nil {
 		return nil
@@ -3315,6 +4539,21 @@ func validateOpListAttributesInput(v *ListAttributesInput) error {
 	invalidParams := smithy.InvalidParamsError{Context: "ListAttributesInput"}
 	if len(v.TargetType) == 0 {
 		invalidParams.Add(smithy.NewErrParamRequired("TargetType"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpListDaemonDeploymentsInput(v *ListDaemonDeploymentsInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "ListDaemonDeploymentsInput"}
+	if v.DaemonArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonArn"))
 	}
 	if invalidParams.Len() > 0 {
 		return invalidParams
@@ -3470,6 +4709,33 @@ func validateOpRegisterContainerInstanceInput(v *RegisterContainerInstanceInput)
 	}
 }
 
+func validateOpRegisterDaemonTaskDefinitionInput(v *RegisterDaemonTaskDefinitionInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "RegisterDaemonTaskDefinitionInput"}
+	if v.Family == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Family"))
+	}
+	if v.ContainerDefinitions == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("ContainerDefinitions"))
+	} else if v.ContainerDefinitions != nil {
+		if err := validateDaemonContainerDefinitionList(v.ContainerDefinitions); err != nil {
+			invalidParams.AddNested("ContainerDefinitions", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.Volumes != nil {
+		if err := validateDaemonVolumeList(v.Volumes); err != nil {
+			invalidParams.AddNested("Volumes", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpRegisterTaskDefinitionInput(v *RegisterTaskDefinitionInput) error {
 	if v == nil {
 		return nil
@@ -3503,6 +4769,11 @@ func validateOpRegisterTaskDefinitionInput(v *RegisterTaskDefinitionInput) error
 	if v.EphemeralStorage != nil {
 		if err := validateEphemeralStorage(v.EphemeralStorage); err != nil {
 			invalidParams.AddNested("EphemeralStorage", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.TrustedExecutionConfiguration != nil {
+		if err := validateTrustedExecutionConfiguration(v.TrustedExecutionConfiguration); err != nil {
+			invalidParams.AddNested("TrustedExecutionConfiguration", err.(smithy.InvalidParamsError))
 		}
 	}
 	if invalidParams.Len() > 0 {
@@ -3778,6 +5049,27 @@ func validateOpUpdateContainerInstancesStateInput(v *UpdateContainerInstancesSta
 	}
 }
 
+func validateOpUpdateDaemonInput(v *UpdateDaemonInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "UpdateDaemonInput"}
+	if v.DaemonArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonArn"))
+	}
+	if v.DaemonTaskDefinitionArn == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("DaemonTaskDefinitionArn"))
+	}
+	if v.CapacityProviderArns == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("CapacityProviderArns"))
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
 func validateOpUpdateExpressGatewayServiceInput(v *UpdateExpressGatewayServiceInput) error {
 	if v == nil {
 		return nil
@@ -3789,6 +5081,26 @@ func validateOpUpdateExpressGatewayServiceInput(v *UpdateExpressGatewayServiceIn
 	if v.PrimaryContainer != nil {
 		if err := validateExpressGatewayContainer(v.PrimaryContainer); err != nil {
 			invalidParams.AddNested("PrimaryContainer", err.(smithy.InvalidParamsError))
+		}
+	}
+	if invalidParams.Len() > 0 {
+		return invalidParams
+	} else {
+		return nil
+	}
+}
+
+func validateOpUpdateGatewayInput(v *UpdateGatewayInput) error {
+	if v == nil {
+		return nil
+	}
+	invalidParams := smithy.InvalidParamsError{Context: "UpdateGatewayInput"}
+	if v.Gateway == nil {
+		invalidParams.Add(smithy.NewErrParamRequired("Gateway"))
+	}
+	if v.Configuration != nil {
+		if err := validateUpdateGatewayConfiguration(v.Configuration); err != nil {
+			invalidParams.AddNested("Configuration", err.(smithy.InvalidParamsError))
 		}
 	}
 	if invalidParams.Len() > 0 {
@@ -3839,6 +5151,16 @@ func validateOpUpdateServiceInput(v *UpdateServiceInput) error {
 	if v.VpcLatticeConfigurations != nil {
 		if err := validateVpcLatticeConfigurations(v.VpcLatticeConfigurations); err != nil {
 			invalidParams.AddNested("VpcLatticeConfigurations", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.GatewayConnectors != nil {
+		if err := validateGatewayConnectorList(v.GatewayConnectors); err != nil {
+			invalidParams.AddNested("GatewayConnectors", err.(smithy.InvalidParamsError))
+		}
+	}
+	if v.Monitoring != nil {
+		if err := validateMonitoringConfiguration(v.Monitoring); err != nil {
+			invalidParams.AddNested("Monitoring", err.(smithy.InvalidParamsError))
 		}
 	}
 	if invalidParams.Len() > 0 {

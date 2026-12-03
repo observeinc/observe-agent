@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusexporter"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,48 +44,73 @@ const healthzInverted = `{name: no-healthz, type: string_attribute, string_attri
 const healthzPolicy = `{name: healthz, type: string_attribute, string_attribute: {key: http.target, values: [/healthz]}}`
 const dropDebugPolicy = `{name: drop-debug, type: drop, drop: {drop_sub_policy: [{name: debug, type: boolean_attribute, boolean_attribute: {key: debug, value: true}}]}}`
 
-// Each case runs through the bundled tail_sampling processor with disableinvertdecisions off, as
-// the agent sets it, and on, as it is once the gate is stable. The check must fire exactly when the
-// sampled traces differ.
+// Each case lists the traces the v0.151.0 tail_sampling processor sampled with
+// disableinvertdecisions off, as the agent set it. The check must fire exactly when the bundled
+// processor samples different traces.
 func TestReliesOnInvertMatch(t *testing.T) {
 	tests := []struct {
 		name     string
 		policies string
+		v151     []pcommon.TraceID
 		want     bool
 	}{
-		{"inverted next to another policy", `[` + errorsPolicy + `, ` + healthzInverted + `]`, true},
-		{"two inverted policies", `[` + healthzInverted + `, {name: slow, type: numeric_attribute, numeric_attribute: {key: duration, min_value: 1, max_value: 2, invert_match: true}}]`, true},
-		{"inverted next to a drop policy", `[` + healthzInverted + `, ` + dropDebugPolicy + `]`, true},
-		{"lone not wrapping an inverted policy", `[{name: not, type: not, not: {not_sub_policy: ` + healthzInverted + `}}]`, true},
-		{"not wrapping an inverted policy next to another policy", `[` + errorsPolicy + `, {name: not, type: not, not: {not_sub_policy: ` + healthzInverted + `}}]`, true},
-		{"lone inverted policy", `[` + healthzInverted + `]`, false},
-		{"not wrapping a plain policy", `[` + errorsPolicy + `, {name: not, type: not, not: {not_sub_policy: ` + healthzPolicy + `}}]`, false},
-		{"inverted inside and", `[` + errorsPolicy + `, {name: and, type: and, and: {and_sub_policy: [` + healthzInverted + `]}}]`, false},
-		{"inverted inside drop", `[` + errorsPolicy + `, {name: drop, type: drop, drop: {drop_sub_policy: [` + healthzInverted + `]}}]`, false},
-		{"invert_match false", `[` + errorsPolicy + `, ` + healthzPolicy + `]`, false},
-		{"no invert_match", `[` + errorsPolicy + `]`, false},
+		{"inverted next to another policy", `[` + errorsPolicy + `, ` + healthzInverted + `]`, traceIDs(2), true},
+		{"two inverted policies", `[` + healthzInverted + `, {name: slow, type: numeric_attribute, numeric_attribute: {key: duration, min_value: 1, max_value: 2, invert_match: true}}]`, traceIDs(2, 3), true},
+		{"inverted next to a drop policy", `[` + healthzInverted + `, ` + dropDebugPolicy + `]`, traceIDs(), true},
+		{"lone not wrapping an inverted policy", `[{name: not, type: not, not: {not_sub_policy: ` + healthzInverted + `}}]`, traceIDs(2, 3), true},
+		{"not wrapping an inverted policy next to another policy", `[` + errorsPolicy + `, {name: not, type: not, not: {not_sub_policy: ` + healthzInverted + `}}]`, traceIDs(2), true},
+		{"lone inverted policy", `[` + healthzInverted + `]`, traceIDs(2, 3), false},
+		{"not wrapping a plain policy", `[` + errorsPolicy + `, {name: not, type: not, not: {not_sub_policy: ` + healthzPolicy + `}}]`, traceIDs(1, 2, 3), false},
+		{"inverted inside and", `[` + errorsPolicy + `, {name: and, type: and, and: {and_sub_policy: [` + healthzInverted + `]}}]`, traceIDs(1, 2, 3), false},
+		{"inverted inside drop", `[` + errorsPolicy + `, {name: drop, type: drop, drop: {drop_sub_policy: [` + healthzInverted + `]}}]`, traceIDs(1), false},
+		{"invert_match false", `[` + errorsPolicy + `, ` + healthzPolicy + `]`, traceIDs(1, 2), false},
+		{"no invert_match", `[` + errorsPolicy + `]`, traceIDs(1, 2), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, reliesOnInvertMatch(mapFromYAML(t, "policies: "+tt.policies)))
 
-			useAgentFeatureGates(t)
-			before := sampledTraceIDs(t, tt.policies)
-			require.NoError(t, featuregate.GlobalRegistry().Set(disableInvertDecisionsGate, true))
-			after := sampledTraceIDs(t, tt.policies)
-			assert.Equal(t, tt.want, !assert.ObjectsAreEqual(before, after), "sampled with the gate off %v, on %v", before, after)
+			sampled := sampledTraceIDs(t, tt.policies)
+			assert.Equal(t, tt.want, !assert.ObjectsAreEqual(tt.v151, sampled), "sampled on v0.151.0 %v, now %v", tt.v151, sampled)
 		})
 	}
 }
 
-// Users who already enabled disableinvertdecisions have the new behavior, so nothing changes for them.
-func TestInvertMatchCheckSkipsWhenTheGateIsEnabled(t *testing.T) {
-	cfg := mapFromYAML(t, "policies: ["+errorsPolicy+", "+healthzInverted+"]")
-	check := upcomingChangeChecks["tail_sampling_invert_match"]
-	useAgentFeatureGates(t)
-	assert.True(t, check(cfg))
-	require.NoError(t, featuregate.GlobalRegistry().Set(disableInvertDecisionsGate, true))
-	assert.False(t, check(cfg))
+// Each case runs through the bundled prometheus exporter's validation with the
+// DisableResourceToTelemetryConversion gate on, its default, and off, as the notice suggests to
+// keep the setting. The check must fire exactly when the exporter rejects the configuration.
+func TestRejectsResourceToTelemetry(t *testing.T) {
+	configs := []string{
+		`{}`,
+		`{resource_to_telemetry_conversion: {enabled: true}}`,
+		`{resource_to_telemetry_conversion: {enabled: false}}`,
+		`{resource_to_telemetry_conversion: {exclude_service_attributes: true}}`,
+		`{resource_to_telemetry_conversion: {included: ["*"]}}`,
+		`{resource_to_telemetry_conversion: {excluded: [service.name]}}`,
+	}
+	check := upcomingChangeChecks["prometheus_resource_to_telemetry"]
+	for _, gateOn := range []bool{true, false} {
+		for _, content := range configs {
+			t.Run("gate "+strconv.FormatBool(gateOn)+"/"+content, func(t *testing.T) {
+				setFeatureGate(t, disableResourceToTelemetryGate, gateOn)
+				conf := mapFromYAML(t, content)
+				factory := prometheusexporter.NewFactory()
+				cfg := factory.CreateDefaultConfig().(*prometheusexporter.Config)
+				require.NoError(t, confmap.NewFromStringMap(conf).Unmarshal(cfg))
+				err := cfg.Validate()
+				assert.Equal(t, err != nil, check(conf), "exporter validation: %v", err)
+			})
+		}
+	}
+}
+
+// setFeatureGate sets a gate for the test's duration.
+func setFeatureGate(t *testing.T, id string, enabled bool) {
+	gate, ok := getGate(id)
+	require.True(t, ok, "feature gate %q is not registered", id)
+	previous := gate.IsEnabled()
+	require.NoError(t, featuregate.GlobalRegistry().Set(id, enabled))
+	t.Cleanup(func() { require.NoError(t, featuregate.GlobalRegistry().Set(id, previous)) })
 }
 
 // Runs every entry's examples, under each of its component types.
@@ -274,15 +300,18 @@ func sampledTraceIDs(t *testing.T, policies string) []pcommon.TraceID {
 	return sampled
 }
 
-// The agent keeps disableinvertdecisions off, so invert_match excludes the /healthz error. Once the
-// gate is stable it can't be turned off, and the processor samples every trace: the change the
-// warning describes.
-func TestInvertMatchExcludesOnlyWhileTheGateIsOff(t *testing.T) {
-	require.False(t, internalFeatureFlagDefaults[disableInvertDecisionsGate])
+// On v0.151.0, with disableinvertdecisions off as the agent set it, invert_match excluded the
+// /healthz error and only the /api error was sampled. The bundled processor samples every trace:
+// the change the warning describes.
+func TestInvertMatchNoLongerExcludes(t *testing.T) {
 	policies := "[" + errorsPolicy + ", " + healthzInverted + "]"
-	useAgentFeatureGates(t)
-	assert.Equal(t, []pcommon.TraceID{{2}}, sampledTraceIDs(t, policies))
+	assert.Equal(t, traceIDs(1, 2, 3), sampledTraceIDs(t, policies))
+}
 
-	require.NoError(t, featuregate.GlobalRegistry().Set(disableInvertDecisionsGate, true))
-	assert.Equal(t, []pcommon.TraceID{{1}, {2}, {3}}, sampledTraceIDs(t, policies))
+func traceIDs(ids ...byte) []pcommon.TraceID {
+	var out []pcommon.TraceID
+	for _, id := range ids {
+		out = append(out, pcommon.TraceID{id})
+	}
+	return out
 }

@@ -6443,6 +6443,13 @@ func awsAwsquery_serializeOpDocumentCreateGlobalReplicationGroupInput(v *CreateG
 		objectKey.String(*v.PrimaryReplicationGroupId)
 	}
 
+	if v.Tags != nil {
+		objectKey := object.Key("Tags")
+		if err := awsAwsquery_serializeDocumentTagList(v.Tags, objectKey); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -6500,6 +6507,11 @@ func awsAwsquery_serializeOpDocumentCreateReplicationGroupInput(v *CreateReplica
 	if v.DataTieringEnabled != nil {
 		objectKey := object.Key("DataTieringEnabled")
 		objectKey.Boolean(*v.DataTieringEnabled)
+	}
+
+	if len(v.Durability) > 0 {
+		objectKey := object.Key("Durability")
+		objectKey.String(string(v.Durability))
 	}
 
 	if v.Engine != nil {
@@ -6675,6 +6687,11 @@ func awsAwsquery_serializeOpDocumentCreateServerlessCacheInput(v *CreateServerle
 		}
 	}
 
+	if len(v.ConnectionType) > 0 {
+		objectKey := object.Key("ConnectionType")
+		objectKey.String(string(v.ConnectionType))
+	}
+
 	if v.DailySnapshotTime != nil {
 		objectKey := object.Key("DailySnapshotTime")
 		objectKey.String(*v.DailySnapshotTime)
@@ -6698,6 +6715,11 @@ func awsAwsquery_serializeOpDocumentCreateServerlessCacheInput(v *CreateServerle
 	if v.MajorEngineVersion != nil {
 		objectKey := object.Key("MajorEngineVersion")
 		objectKey.String(*v.MajorEngineVersion)
+	}
+
+	if len(v.NetworkType) > 0 {
+		objectKey := object.Key("NetworkType")
+		objectKey.String(string(v.NetworkType))
 	}
 
 	if v.SecurityGroupIds != nil {
@@ -8155,6 +8177,11 @@ func awsAwsquery_serializeOpDocumentModifyReplicationGroupInput(v *ModifyReplica
 	if len(v.ClusterMode) > 0 {
 		objectKey := object.Key("ClusterMode")
 		objectKey.String(string(v.ClusterMode))
+	}
+
+	if len(v.Durability) > 0 {
+		objectKey := object.Key("Durability")
+		objectKey.String(string(v.Durability))
 	}
 
 	if v.Engine != nil {
