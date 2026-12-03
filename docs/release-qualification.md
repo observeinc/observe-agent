@@ -64,7 +64,7 @@ are fixed with a code change here.
 | --- | --- |
 | `release-candidate-static-unit` | `make go-test` on Linux. Besides the unit tests, it holds the snapshots below and the startup log guard for the Linux and Docker configs. |
 | `release-candidate-static-configs-macos`, `-windows` | The same validation, snapshots and startup checks for the macOS and Windows configs. |
-| `release-candidate-static-cross-compile-<os>-<arch>` | A broken build, archive or package on any of the 7 release targets. Nothing is published. |
+| `release-candidate-static-cross-compile-<os>-<arch>` | A broken build, archive or package on any of the 7 release targets, and a deb, rpm, apk or archive that lacks a file listed in `scripts/check_packages/required/`, a maintainer script, or the binary's executable bit. Nothing is published. |
 
 The snapshots and checks they run:
 
