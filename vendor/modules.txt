@@ -1004,6 +1004,9 @@ github.com/hetznercloud/hcloud-go/v2/hcloud/internal/util
 github.com/hetznercloud/hcloud-go/v2/hcloud/internal/version
 github.com/hetznercloud/hcloud-go/v2/hcloud/metadata
 github.com/hetznercloud/hcloud-go/v2/hcloud/schema
+# github.com/honeycombio/dynsampler-go v0.6.4
+## explicit; go 1.17
+github.com/honeycombio/dynsampler-go
 # github.com/huandu/xstrings v1.5.0
 ## explicit; go 1.12
 github.com/huandu/xstrings
@@ -1644,6 +1647,11 @@ github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/zipkin/
 ## explicit; go 1.26.0
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/winperfcounters
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/winperfcounters/internal/third_party/telegraf/win_perf_counters
+# github.com/open-telemetry/opentelemetry-collector-contrib/processor/adaptivetailsamplingprocessor v0.164.1
+## explicit; go 1.26.0
+github.com/open-telemetry/opentelemetry-collector-contrib/processor/adaptivetailsamplingprocessor
+github.com/open-telemetry/opentelemetry-collector-contrib/processor/adaptivetailsamplingprocessor/internal/metadata
+github.com/open-telemetry/opentelemetry-collector-contrib/processor/adaptivetailsamplingprocessor/internal/sampler
 # github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.164.1
 ## explicit; go 1.26.0
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor
@@ -1793,6 +1801,10 @@ github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformpro
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor/internal/metrics
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor/internal/profiles
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor/internal/traces
+# github.com/open-telemetry/opentelemetry-collector-contrib/receiver/apachereceiver v0.164.1
+## explicit; go 1.26.0
+github.com/open-telemetry/opentelemetry-collector-contrib/receiver/apachereceiver
+github.com/open-telemetry/opentelemetry-collector-contrib/receiver/apachereceiver/internal/metadata
 # github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awsecscontainermetricsreceiver v0.164.1
 ## explicit; go 1.26.0
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awsecscontainermetricsreceiver
