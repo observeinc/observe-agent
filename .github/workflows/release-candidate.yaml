@@ -248,7 +248,7 @@ jobs:
       - name: Validate, snapshot and start the agent
         run: go test ./internal/commands/config/ ./observecol/ ./internal/commands/status/ -run "$TESTS" -count=1 -v
         env:
-          TESTS: Test_ValidateOtelConfig|TestPrintConfigSnapshot|TestComponentsSnapshot|TestFeatureGateSnapshot|TestStartupLogGuard|TestSelfTelemetryContract
+          TESTS: Test_ValidateOtelConfig|TestPrintConfigSnapshot|TestComponentsSnapshot|TestFeatureGateSnapshot|TestStartupLogGuard|TestSelfTelemetryContract|TestDataArrival
           GOLDEN_OUT_DIR: ${{ runner.temp }}/goldens
       - name: Upload the regenerated goldens
         if: failure()
