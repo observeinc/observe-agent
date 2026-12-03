@@ -198,6 +198,46 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+// startAgent runs the built agent on configPath, with its state under dir, until the test ends,
+// and returns its output. A failed test logs that output.
+func startAgent(t *testing.T, bin, dir, configPath string) *syncBuffer {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "filestorage"), 0o755))
+	env := append(os.Environ(),
+		"FILESTORAGE_PATH="+filepath.Join(dir, "filestorage"),
+		"OBSERVE_AGENT_CONFIG_PATH="+configPath,
+		"OTEL_LOG_LEVEL=info",
+	)
+	if runtime.GOOS == "linux" {
+		// The Linux configs read journald; a stub journalctl keeps the host's journal, and access
+		// to it, out of the test.
+		stubDir := filepath.Join(dir, "bin")
+		require.NoError(t, os.MkdirAll(stubDir, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, "journalctl"), []byte("#!/bin/sh\nexec sleep 300\n"), 0o755))
+		env = append(env, "PATH="+stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	output := &syncBuffer{}
+	agent := exec.CommandContext(ctx, bin, "--observe-config", configPath, "start")
+	agent.Env = env
+	agent.Stdout, agent.Stderr = output, output
+	if runtime.GOOS != "windows" {
+		// Stop gracefully so the agent also stops the journalctl stub.
+		agent.Cancel = func() error { return agent.Process.Signal(os.Interrupt) }
+		agent.WaitDelay = 15 * time.Second
+	}
+	require.NoError(t, agent.Start())
+	t.Cleanup(func() {
+		cancel()
+		_ = agent.Wait()
+		if t.Failed() {
+			t.Logf("agent output:\n%s", output.String())
+		}
+	})
+	return output
+}
+
 // TestStartupLogGuard runs the built agent with most bundled config fragments enabled and fails
 // on each warning or error it logs before it is ready that the allowlist does not cover, and on
 // each allowlist entry past its until version. Upstream deprecations surface here as warnings,
@@ -218,7 +258,6 @@ func TestStartupLogGuard(t *testing.T) {
 	hostLogs := filepath.Join(dir, "host-logs")
 	require.NoError(t, os.MkdirAll(hostLogs, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(hostLogs, "app.log"), []byte("startup log guard\n"), 0o644))
-	require.NoError(t, os.MkdirAll(filepath.Join(dir, "filestorage"), 0o755))
 	healthPort := freePort(t)
 	agentConfig := fmt.Sprintf(`observe_url: %s/
 token: "12345678901234567890:abcdefghijklmnopqrstuvwxyzABCDEF"
@@ -261,39 +300,7 @@ agent_local_file_path: %s
 	configPath := filepath.Join(dir, "observe-agent.yaml")
 	require.NoError(t, os.WriteFile(configPath, []byte(agentConfig), 0o600))
 
-	env := append(os.Environ(),
-		"FILESTORAGE_PATH="+filepath.Join(dir, "filestorage"),
-		"OBSERVE_AGENT_CONFIG_PATH="+configPath,
-		"OTEL_LOG_LEVEL=info",
-	)
-	if runtime.GOOS == "linux" {
-		// The Linux configs read journald; a stub journalctl keeps the host's journal, and access
-		// to it, out of the test.
-		stubDir := filepath.Join(dir, "bin")
-		require.NoError(t, os.MkdirAll(stubDir, 0o755))
-		require.NoError(t, os.WriteFile(filepath.Join(stubDir, "journalctl"), []byte("#!/bin/sh\nexec sleep 300\n"), 0o755))
-		env = append(env, "PATH="+stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	var output syncBuffer
-	agent := exec.CommandContext(ctx, bin, "--observe-config", configPath, "start")
-	agent.Env = env
-	agent.Stdout, agent.Stderr = &output, &output
-	if runtime.GOOS != "windows" {
-		// Stop gracefully so the agent also stops the journalctl stub.
-		agent.Cancel = func() error { return agent.Process.Signal(os.Interrupt) }
-		agent.WaitDelay = 15 * time.Second
-	}
-	require.NoError(t, agent.Start())
-	defer func() {
-		cancel()
-		_ = agent.Wait()
-		if t.Failed() {
-			t.Logf("agent output:\n%s", output.String())
-		}
-	}()
+	output := startAgent(t, bin, dir, configPath)
 
 	healthURL := fmt.Sprintf("http://127.0.0.1:%d", healthPort)
 	require.Eventually(t, func() bool {
