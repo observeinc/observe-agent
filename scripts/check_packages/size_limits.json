@@ -1,0 +1,8 @@
+{
+  "deb": 74000000,
+  "rpm": 74000000,
+  "apk": 78000000,
+  "linux-archive": 74000000,
+  "windows-archive": 76000000,
+  "macos-archive": 76000000
+}
