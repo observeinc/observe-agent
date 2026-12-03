@@ -306,6 +306,10 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
+      - name: Check the package contents
+        run: python3 scripts/check_packages/check_package_contents.py dist --goos "$GOOS"
+        env:
+          GOOS: ${{ matrix.goos }}
 
   e2e-ec2:
     name: release-candidate-e2e-ec2
