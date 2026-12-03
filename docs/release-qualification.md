@@ -64,7 +64,7 @@ are fixed with a code change here.
 | --- | --- |
 | `release-candidate-static-unit` | `make go-test` on Linux. Besides the unit tests, it holds the snapshots below and the startup log guard for the Linux and Docker configs. |
 | `release-candidate-static-configs-macos`, `-windows` | The same validation, snapshots and startup checks for the macOS and Windows configs. |
-| `release-candidate-static-cross-compile-<os>-<arch>` | A broken build, archive or package on any of the 7 release targets, and a deb, rpm, apk or archive that lacks a file listed in `scripts/check_packages/required/`, a maintainer script, or the binary's executable bit. Nothing is published. |
+| `release-candidate-static-cross-compile-<os>-<arch>` | A broken build, archive or package on any of the 7 release targets, and a deb, rpm, apk or archive that lacks a file listed in `scripts/check_packages/required/`, a maintainer script, or the binary's executable bit, and a package over its limit in `scripts/check_packages/size_limits.json`. Nothing is published. |
 
 The snapshots and checks they run:
 
@@ -98,6 +98,14 @@ and a real failure may need a change outside this repository.
 | `release-candidate-e2e-image` | The candidate's linux/amd64 container image, built the way the release builds it, for the Helm jobs. |
 | `release-candidate-e2e-helm-configs` | Every agent config that the [helm-charts](https://github.com/observeinc/helm-charts) agent chart renders, by default and in each example, validated with the candidate's binary. |
 | `release-candidate-e2e-helm-kind / …` | The helm-charts kind suite, with the candidate image in every agent workload. |
+
+## Package size limits
+
+`scripts/check_packages/size_limits.json` caps each package kind at about 10%
+above the largest package of the latest release. A dependency upgrade that
+fails the cap needs a reason, such as a new component, in the pull request
+before a person raises the limit; the job lists every package's size in its
+step summary.
 
 ## Updating snapshots
 
