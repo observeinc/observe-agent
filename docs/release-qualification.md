@@ -95,7 +95,7 @@ and a real failure may need a change outside this repository.
 
 | Job | What it catches |
 | --- | --- |
-| `release-candidate-e2e-ec2 / …` | The EC2 suite in [`tests-integration.yaml`](../.github/workflows/tests-integration.yaml): install, upgrade from the latest release, configure, start with the startup log guard, and diagnose, on Linux, Windows and Docker hosts. |
+| `release-candidate-e2e-ec2 / …` | The EC2 suite in [`tests-integration.yaml`](../.github/workflows/tests-integration.yaml): install, upgrade from the latest release, configure, start with the startup log guard, the service lifecycle, and diagnose, on Linux, Windows and Docker hosts. The lifecycle test stops, starts and restarts the service, checks that a stop leaves no process, that the Linux service runs as `observe-agent`, and that systemd restarts it after `kill -9`. |
 | `release-candidate-e2e-image` | The candidate's linux/amd64 container image, built the way the release builds it, for the Helm jobs. |
 | `release-candidate-e2e-helm-configs` | Every agent config that the [helm-charts](https://github.com/observeinc/helm-charts) agent chart renders, by default and in each example, validated with the candidate's binary. |
 | `release-candidate-e2e-helm-kind / …` | The helm-charts kind suite, with the candidate image in every agent workload. |
