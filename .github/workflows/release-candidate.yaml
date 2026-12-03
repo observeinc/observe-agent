@@ -312,6 +312,65 @@ jobs:
           GOOS: ${{ matrix.goos }}
       - name: Check the package sizes
         run: python3 scripts/check_packages/check_package_size.py dist
+      - name: Upload the Linux packages for the distro jobs
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-packages-linux-amd64
+          path: |
+            dist/**/*.deb
+            dist/**/*.rpm
+            dist/**/*.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  # The candidate's Linux packages, installed, run and removed with each distro's package manager.
+  static-distro:
+    name: release-candidate-static-distro-${{ matrix.name }}
+    needs: [decide, static-cross-compile]
+    if: needs.decide.outputs.run_suite == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian-12
+            image: debian:12
+          - name: ubuntu-22.04
+            image: ubuntu:22.04
+          - name: ubuntu-24.04
+            image: ubuntu:24.04
+          - name: rocky-9
+            image: rockylinux:9
+          - name: amazonlinux-2023
+            image: amazonlinux:2023
+          - name: opensuse-leap-15
+            image: opensuse/leap:15
+          - name: alpine
+            image: alpine:3
+    steps:
+      - name: Check out the head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/check_packages
+      - name: Download the Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate-packages-linux-amd64
+          path: packages
+      - name: Install, run and remove the package in ${{ matrix.image }}
+        run: >
+          docker run --rm
+          --cap-add DAC_READ_SEARCH
+          --volume "$PWD/packages:/packages:ro"
+          --volume "$PWD/scripts/check_packages:/check:ro"
+          "$IMAGE" sh /check/distro_smoke.sh
+        env:
+          IMAGE: ${{ matrix.image }}
 
   e2e-ec2:
     name: release-candidate-e2e-ec2
@@ -467,6 +526,7 @@ jobs:
       - static-unit
       - static-configs
       - static-cross-compile
+      - static-distro
       - e2e-ec2
       - e2e-image
       - e2e-helm-configs
