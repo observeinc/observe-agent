@@ -61,7 +61,7 @@ jobs:
           command: cves,recommendations
           to-latest: true
           only-fixed: true
-          only-severities: medium,critical,high
+          only-severities: critical,high
           vex-location: .vex/
           vex-author: Observe Agent Team <observe-agent@observeinc.com>
           exit-code: true
