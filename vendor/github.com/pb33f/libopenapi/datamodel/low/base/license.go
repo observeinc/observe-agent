@@ -1,4 +1,4 @@
-// Copyright 2022 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
 // SPDX-License-Identifier: MIT
 
 package base
@@ -7,11 +7,11 @@ import (
 	"context"
 	"hash/maphash"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
 
 // License is a low-level representation of a License object as defined by OpenAPI 2 and OpenAPI 3
@@ -27,6 +27,8 @@ type License struct {
 	RootNode   *yaml.Node
 	index      *index.SpecIndex
 	context    context.Context
+	nodeStore  low.NodeLines
+	reference  low.Reference
 	*low.Reference
 	low.NodeMap
 }
@@ -34,15 +36,26 @@ type License struct {
 // Build out a license, complain if both a URL and identifier are present as they are mutually exclusive
 func (l *License) Build(ctx context.Context, keyNode, root *yaml.Node, idx *index.SpecIndex) error {
 	l.KeyNode = keyNode
+	l.reference = low.Reference{}
+	l.Reference = &l.reference
+	l.nodeStore = low.NodeLines{}
+	l.Nodes = &l.nodeStore
+	l.context = ctx
+	l.index = idx
+	if root == nil {
+		l.RootNode = nil
+		l.Extensions = nil
+		return nil
+	}
 	root = utils.NodeAlias(root)
 	l.RootNode = root
 	utils.CheckForMergeNodes(root)
-	l.Reference = new(low.Reference)
-	no := low.ExtractNodes(ctx, root)
+	if len(root.Content) > 0 {
+		l.NodeMap.ExtractNodes(root, false)
+	} else {
+		l.AddNode(root.Line, root)
+	}
 	l.Extensions = low.ExtractExtensions(root)
-	l.Nodes = no
-	l.context = ctx
-	l.index = idx
 	return nil
 }
 
