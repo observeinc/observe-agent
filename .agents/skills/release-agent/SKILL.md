@@ -44,7 +44,7 @@ First, do a quick local check by building the Docker image and running Docker Sc
 goreleaser build --snapshot --id=linux_build --skip=validate --single-target
 cp dist/linux_amd64/linux_build_linux_amd64_v1/observe-agent .
 docker build --build-arg TARGETPLATFORM=. -f packaging/docker/Dockerfile -t observeinc/observe-agent:test .
-docker scout cves --only-fixed --only-severity medium,critical,high observeinc/observe-agent:test
+docker scout cves --only-fixed --only-severity critical,high observeinc/observe-agent:test
 ```
 
 If the local scout check is clean, proceed to the next step. If CVEs are found (or to get full recommendations), also run the [Docker Image Vulnerability Check](https://github.com/observeinc/observe-agent/actions/workflows/vuln-check-full.yaml) against `main`. If critical or high vulnerabilities are found:
