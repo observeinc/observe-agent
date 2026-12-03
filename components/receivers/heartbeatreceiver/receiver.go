@@ -214,7 +214,7 @@ func (r *HeartbeatReceiver) addCommonHeartbeatFields(resourceLogs plog.ResourceL
 func (r *HeartbeatReceiver) generateLifecycleHeartbeat(ctx context.Context) error {
 	// Perform authentication check
 	r.settings.Logger.Debug("Performing authentication check", zap.String("url", r.cfg.AuthCheck.URL))
-	authResult := PerformAuthCheck(r.cfg.AuthCheck.URL, r.cfg.AuthCheck.Headers.Authorization)
+	authResult := PerformAuthCheck(r.cfg.AuthCheck.URL, string(r.cfg.AuthCheck.Headers.Authorization))
 
 	r.settings.Logger.Info("Sending lifecycle heartbeat",
 		zap.String("agent_instance_id", r.state.AgentInstanceId),

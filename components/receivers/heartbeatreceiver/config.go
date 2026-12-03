@@ -3,6 +3,8 @@ package heartbeatreceiver
 import (
 	"fmt"
 	"time"
+
+	"go.opentelemetry.io/collector/config/configopaque"
 )
 
 var validEnvironments = map[string]bool{
@@ -26,7 +28,7 @@ type AuthCheckConfig struct {
 }
 
 type AuthCheckHeaders struct {
-	Authorization string `mapstructure:"authorization"`
+	Authorization configopaque.String `mapstructure:"authorization"`
 }
 
 func (cfg *Config) Validate() error {

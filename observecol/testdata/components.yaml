@@ -1,0 +1,472 @@
+buildinfo:
+    command: observe-agent
+    description: Observe Distribution of Opentelemetry Collector
+    version: ""
+receivers:
+    - name: awsecscontainermetrics
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awsecscontainermetricsreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: awss3
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awss3receiver v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Alpha
+        traces: Alpha
+    - name: collectd
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/collectdreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: docker_stats
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/dockerstatsreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Alpha
+        traces: Undefined
+    - name: elasticsearch
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/elasticsearchreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: file_log
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.151.0
+      stability:
+        logs: Beta
+        metrics: Undefined
+        traces: Undefined
+    - name: file_stats
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filestatsreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: heartbeat
+      module: github.com/observeinc/observe-agent/components/receivers/heartbeatreceiver v0.0.0-00010101000000-000000000000
+      stability:
+        logs: Development
+        metrics: Undefined
+        traces: Undefined
+    - name: host_metrics
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.151.0
+      stability:
+        logs: Development
+        metrics: Beta
+        traces: Undefined
+    - name: http_check
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/httpcheckreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Alpha
+        traces: Undefined
+    - name: iis
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/iisreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: jmx
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/jmxreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Deprecated
+        traces: Undefined
+    - name: journald
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/journaldreceiver v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Undefined
+    - name: k8s_cluster
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/k8sclusterreceiver v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Undefined
+    - name: k8s_objects
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/k8sobjectsreceiver v0.151.0
+      stability:
+        logs: Beta
+        metrics: Undefined
+        traces: Undefined
+    - name: kafka
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkareceiver v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: kafkametrics
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkametricsreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: kubeletstats
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kubeletstatsreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: mongodb
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/mongodbreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: nop
+      module: go.opentelemetry.io/collector/receiver/nopreceiver v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: otlp
+      module: go.opentelemetry.io/collector/receiver/otlpreceiver v0.151.0
+      stability:
+        logs: Stable
+        metrics: Stable
+        traces: Stable
+    - name: postgresql
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/postgresqlreceiver v0.151.0
+      stability:
+        logs: Development
+        metrics: Beta
+        traces: Undefined
+    - name: prometheus
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: redis
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/redisreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: snmp
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/snmpreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Alpha
+        traces: Undefined
+    - name: sqlquery
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/sqlqueryreceiver v0.151.0
+      stability:
+        logs: Development
+        metrics: Alpha
+        traces: Undefined
+    - name: sqlserver
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/sqlserverreceiver v0.151.0
+      stability:
+        logs: Development
+        metrics: Beta
+        traces: Undefined
+    - name: statsd
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/statsdreceiver v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: syslog
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/syslogreceiver v0.151.0
+      stability:
+        logs: Beta
+        metrics: Undefined
+        traces: Undefined
+    - name: tcp_log
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/tcplogreceiver v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Undefined
+    - name: udp_log
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/udplogreceiver v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Undefined
+    - name: windows_event_log
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowseventlogreceiver v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Undefined
+processors:
+    - name: attributes
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: batch
+      module: go.opentelemetry.io/collector/processor/batchprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: cumulativetodelta
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/cumulativetodeltaprocessor v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: deltatocumulative
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Alpha
+        traces: Undefined
+    - name: filter
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Alpha
+        traces: Alpha
+    - name: groupbyattrs
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/groupbyattrsprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: k8s_attributes
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/k8sattributesprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: log_dedup
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/logdedupprocessor v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Undefined
+    - name: memory_limiter
+      module: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: metricstransform
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/metricstransformprocessor v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: observek8sattributes
+      module: github.com/observeinc/observe-agent/components/processors/observek8sattributesprocessor v0.0.0-00010101000000-000000000000
+      stability:
+        logs: Beta
+        metrics: Undefined
+        traces: Undefined
+    - name: probabilistic_sampler
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/probabilisticsamplerprocessor v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Beta
+    - name: redaction
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/redactionprocessor v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Alpha
+        traces: Beta
+    - name: resource
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: resourcedetection
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: span
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/spanprocessor v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Undefined
+        traces: Alpha
+    - name: tail_sampling
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Undefined
+        traces: Beta
+    - name: transform
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+exporters:
+    - name: debug
+      module: go.opentelemetry.io/collector/exporter/debugexporter v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Alpha
+        traces: Alpha
+    - name: file
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/fileexporter v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Alpha
+        traces: Alpha
+    - name: kafka
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/kafkaexporter v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: loadbalancing
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/loadbalancingexporter v0.151.0
+      stability:
+        logs: Beta
+        metrics: Development
+        traces: Beta
+    - name: nop
+      module: go.opentelemetry.io/collector/exporter/nopexporter v0.151.0
+      stability:
+        logs: Beta
+        metrics: Beta
+        traces: Beta
+    - name: otlp_grpc
+      module: go.opentelemetry.io/collector/exporter/otlpexporter v0.151.0
+      stability:
+        logs: Stable
+        metrics: Stable
+        traces: Stable
+    - name: otlp_http
+      module: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.151.0
+      stability:
+        logs: Stable
+        metrics: Stable
+        traces: Stable
+    - name: prometheus
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusexporter v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: prometheusremotewrite
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusremotewriteexporter v0.151.0
+      stability:
+        logs: Undefined
+        metrics: Beta
+        traces: Undefined
+    - name: syslog
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/syslogexporter v0.151.0
+      stability:
+        logs: Alpha
+        metrics: Undefined
+        traces: Undefined
+connectors:
+    - name: count
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector v0.151.0
+      stability:
+        logs-to-logs: Undefined
+        logs-to-metrics: Alpha
+        logs-to-traces: Undefined
+        metrics-to-logs: Undefined
+        metrics-to-metrics: Alpha
+        metrics-to-traces: Undefined
+        traces-to-logs: Undefined
+        traces-to-metrics: Alpha
+        traces-to-traces: Undefined
+    - name: failover
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/connector/failoverconnector v0.151.0
+      stability:
+        logs-to-logs: Alpha
+        logs-to-metrics: Undefined
+        logs-to-traces: Undefined
+        metrics-to-logs: Undefined
+        metrics-to-metrics: Alpha
+        metrics-to-traces: Undefined
+        traces-to-logs: Undefined
+        traces-to-metrics: Undefined
+        traces-to-traces: Alpha
+    - name: forward
+      module: go.opentelemetry.io/collector/connector/forwardconnector v0.151.0
+      stability:
+        logs-to-logs: Beta
+        logs-to-metrics: Undefined
+        logs-to-traces: Undefined
+        metrics-to-logs: Undefined
+        metrics-to-metrics: Beta
+        metrics-to-traces: Undefined
+        traces-to-logs: Undefined
+        traces-to-metrics: Undefined
+        traces-to-traces: Beta
+    - name: routing
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.151.0
+      stability:
+        logs-to-logs: Alpha
+        logs-to-metrics: Undefined
+        logs-to-traces: Undefined
+        metrics-to-logs: Undefined
+        metrics-to-metrics: Alpha
+        metrics-to-traces: Undefined
+        traces-to-logs: Undefined
+        traces-to-metrics: Undefined
+        traces-to-traces: Alpha
+    - name: signal_to_metrics
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/connector/signaltometricsconnector v0.151.0
+      stability:
+        logs-to-logs: Undefined
+        logs-to-metrics: Alpha
+        logs-to-traces: Undefined
+        metrics-to-logs: Undefined
+        metrics-to-metrics: Alpha
+        metrics-to-traces: Undefined
+        traces-to-logs: Undefined
+        traces-to-metrics: Alpha
+        traces-to-traces: Undefined
+    - name: span_metrics
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.151.0
+      stability:
+        logs-to-logs: Undefined
+        logs-to-metrics: Undefined
+        logs-to-traces: Undefined
+        metrics-to-logs: Undefined
+        metrics-to-metrics: Undefined
+        metrics-to-traces: Undefined
+        traces-to-logs: Undefined
+        traces-to-metrics: Alpha
+        traces-to-traces: Undefined
+extensions:
+    - name: cgroup_runtime
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/extension/cgroupruntimeextension v0.151.0
+      stability:
+        extension: Alpha
+    - name: file_storage
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.151.0
+      stability:
+        extension: Beta
+    - name: health_check
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.151.0
+      stability:
+        extension: Alpha
+    - name: pprof
+      module: github.com/open-telemetry/opentelemetry-collector-contrib/extension/pprofextension v0.151.0
+      stability:
+        extension: Beta
+    - name: zpages
+      module: go.opentelemetry.io/collector/extension/zpagesextension v0.151.0
+      stability:
+        extension: Beta
+providers:
+    - scheme: env
+      module: ""
+    - scheme: file
+      module: ""
+    - scheme: http
+      module: ""
+    - scheme: https
+      module: ""
+    - scheme: yaml
+      module: ""

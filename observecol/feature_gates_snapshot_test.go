@@ -13,7 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var updateGateSnapshot = flag.Bool("update", false, "rewrite testdata/feature_gates.yaml from the registered feature gates")
+var updateSnapshots = flag.Bool("update", false, "rewrite the snapshots under testdata/ from the agent binary's registrations")
 
 const gateSnapshotPath = "testdata/feature_gates.yaml"
 
@@ -77,7 +77,7 @@ func TestFeatureGateSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	got := gateSnapshotHeader + string(body)
 
-	if *updateGateSnapshot {
+	if *updateSnapshots {
 		require.NoError(t, os.MkdirAll(filepath.Dir(gateSnapshotPath), 0o755))
 		require.NoError(t, os.WriteFile(gateSnapshotPath, []byte(got), 0o644))
 		return
