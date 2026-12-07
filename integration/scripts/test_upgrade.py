@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import re
 import sys
 import time
 import tempfile
@@ -169,6 +170,7 @@ def _perform_upgrade(
     full_path: str,
     platform: str,
     env_vars: dict = None,
+    old_version: str = "",
 ):
     """Perform the upgrade installation
 
@@ -178,6 +180,7 @@ def _perform_upgrade(
         full_path (str): full path to the package file
         platform (str): platform name (windows, linux)
         env_vars (dict): environment variables (required for all platforms)
+        old_version (str): version being upgraded from
     """
     if platform == "windows":
         home_dir = r"/C:/Users/{}".format(env_vars["user"])
@@ -222,19 +225,42 @@ def _perform_upgrade(
     ):
         u.die("❌ Error upgrading observe-agent")
 
-    # TODO: Remove this workaround after 2.9.0 is released and OLD_VERSION is updated to v2.9.0+
-    # For RPM-based systems, the old package's %postun cleanup script unconditionally
-    # removes the service symlink, even during upgrades. This affects versions prior to 2.9.0.
-    # Once we're upgrading FROM 2.9.0 (which has the fixed %postun), this won't be needed.
+    # The old package's %postun cleanup script of versions before 2.9.0 removes the service
+    # symlink, even during upgrades, so those upgrades re-enable the service by hand. From 2.9.0
+    # the package keeps the service enabled and running itself, and the upgrade must show it.
     if platform == "linux":
         distribution = env_vars["machine_config"]["distribution"].lower()
-        if "redhat" in distribution:
+        if "redhat" in distribution and _enable_by_hand(old_version):
             print("Re-enabling and restarting service after RPM upgrade...")
             restart_result = remote_host.run_command(
                 "sudo systemctl enable --now observe-agent"
             )
             if restart_result.exited != 0:
                 print(f"Warning: Failed to restart service: {restart_result.stderr}")
+        else:
+            _require_service_kept(remote_host)
+
+
+def _enable_by_hand(old_version: str) -> bool:
+    """Whether the package being upgraded from leaves the service disabled. An unreadable
+    version counts as old."""
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", old_version)
+    if not match:
+        return True
+    return tuple(int(n) for n in match.groups()) < (2, 9, 0)
+
+
+def _require_service_kept(remote_host: u.Host) -> None:
+    """Dies unless the package left the service enabled and running right after the upgrade."""
+    for _ in range(10):
+        active = remote_host.run_command_unsafe("systemctl is-active observe-agent").stdout.strip()
+        if active == "active":
+            break
+        time.sleep(1)
+    enabled = remote_host.run_command_unsafe("systemctl is-enabled observe-agent").stdout.strip()
+    if enabled != "enabled" or active != "active":
+        u.die(f"❌ After the upgrade the service is {enabled!r} and {active!r}, not enabled and active")
+    print("✅ The upgrade kept the service enabled and running")
 
 
 def _verify_upgrade(
@@ -266,6 +292,33 @@ def _verify_upgrade(
         u.die(f"❌ Upgrade failed: Version unchanged ({old_version})")
     else:
         print(f"✅ Successfully upgraded from {old_version} to {new_version}")
+
+
+CONFIG = "/etc/observe-agent/observe-agent.yaml"
+
+
+def _main_pid(remote_host: u.Host) -> str:
+    return remote_host.run_command(
+        "systemctl show --property MainPID --value observe-agent"
+    ).stdout.strip()
+
+
+def _mark_config(remote_host: u.Host) -> str:
+    """Appends a comment to the config, which does not change what it says, and returns its
+    checksum."""
+    remote_host.run_command(f"echo '# upgrade marker' | sudo tee -a {CONFIG} > /dev/null")
+    return remote_host.run_command(f"sudo sha256sum {CONFIG}").stdout.split()[0]
+
+
+def _verify_upgrade_state(remote_host: u.Host, checksum: str, old_pid: str) -> None:
+    """Dies unless the upgrade kept the edited config and moved the service to a new process."""
+    after = remote_host.run_command(f"sudo sha256sum {CONFIG}").stdout.split()[0]
+    if after != checksum:
+        u.die(f"❌ The upgrade changed the user's {CONFIG}")
+    new_pid = _main_pid(remote_host)
+    if new_pid in ("0", old_pid):
+        u.die(f"❌ The service still runs as process {old_pid}, so it did not restart onto the new binary")
+    print(f"✅ The upgrade kept the config and restarted the service ({old_pid} to {new_pid})")
 
 
 @u.print_test_decorator
@@ -362,7 +415,9 @@ def run_test_windows(remote_host: u.Host, env_vars: dict) -> None:
     # Find and perform upgrade
     print("⬆️ Upgrading to new version...")
     filename, full_path = _get_installation_package(env_vars)
-    _perform_upgrade(remote_host, filename, full_path, "windows", env_vars)
+    _perform_upgrade(
+        remote_host, filename, full_path, "windows", env_vars, old_version_actual
+    )
 
     # Verify upgrade was successful
     _verify_upgrade(
@@ -464,15 +519,21 @@ def run_test_linux(remote_host: u.Host, env_vars: dict) -> None:
         remote_host, status_command, version_command, "old"
     )
 
+    checksum = _mark_config(remote_host)
+    old_pid = _main_pid(remote_host)
+
     # Find and perform upgrade
     print("⬆️ Upgrading to new version...")
     filename, full_path = _get_installation_package(env_vars)
-    _perform_upgrade(remote_host, filename, full_path, "linux", env_vars)
+    _perform_upgrade(
+        remote_host, filename, full_path, "linux", env_vars, old_version_actual
+    )
 
     # Verify upgrade was successful
     _verify_upgrade(
         remote_host, status_command, version_command, old_version_actual, "linux"
     )
+    _verify_upgrade_state(remote_host, checksum, old_pid)
 
 
 if __name__ == "__main__":
