@@ -1,9 +1,8 @@
 # Push policy for bot-authored pull requests to this repository, owned by its
 # maintainers. The bot reads it from the default branch, never from a pull
 # request branch, and refuses every push if it is missing or invalid. Paths are
-# exact files or `dir/` prefixes; deny wins on overlap. This file, `.agents/`,
-# `.github/`, `.claude/`, and the root `AGENTS.md` and `CLAUDE.md` are always
-# denied, whatever this file says.
+# exact files or `dir/` prefixes; a path not listed in allowed_paths is
+# refused.
 
 # The collector build, Go modules, source, the generated README and
 # `examples/oss-collector/` (code-gen-check writes the otelcol version there).
@@ -22,7 +21,6 @@ allowed_paths = [
   "patches/",
   "vendor/",
 ]
-denied_paths = [".github/", ".agents/", ".claude/"]
 
 # Every branch whose push triggers a workflow. Releases run on tags, which a
 # bot push never writes.
