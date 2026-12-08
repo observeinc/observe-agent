@@ -21,11 +21,7 @@ all: go-test
 
 ## vendor: Vendors Go modules
 vendor:
-	go mod tidy && go work vendor
-	cd observecol && go mod tidy && go work vendor
-	cd components/processors/observek8sattributesprocessor && go mod tidy && go work vendor
-	cd patches/otel-collector && go mod tidy && go work vendor
-	cd patches/k8sattributesprocessor && go mod tidy && go work vendor
+	@for dir in $$(go list -f '{{.Dir}}' -m); do (cd "$$dir" && go mod tidy) || exit 1; done
 	go mod tidy && go work vendor
 
 ## build: Build all Go packages
