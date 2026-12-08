@@ -22,74 +22,6 @@
 # match on component types or settings that shipped configuration doesn't use.
 
 changes:
-  - id: kafka-receiver-jaeger-http-status
-    kind: receiver
-    types: [kafka]
-    upstream: v0.165.0
-    remove_in: v2.21.0
-    match:
-      all:
-        - {path: [traces, encoding], one_of: [jaeger_proto, jaeger_json]}
-    message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.165.0, spans that the kafka receiver reads with the jaeger_proto
-      or jaeger_json encoding carry http.response.status_code instead of http.status_code. Update
-      dashboards, monitors and processors that use http.status_code on these spans. Details:
-      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
-    examples:
-      fires:
-        - {traces: {encoding: jaeger_proto}}
-        - {traces: {encoding: jaeger_json}}
-      quiet:
-        - {traces: {encoding: otlp_proto}}
-        - {traces: {encoding: zipkin_json}}
-        - {}
-
-  - id: kafka-receiver-zipkin-cloud-resource
-    kind: receiver
-    types: [kafka]
-    upstream: v0.165.0
-    remove_in: v2.21.0
-    match:
-      all:
-        - {path: [traces, encoding], one_of: [zipkin_proto, zipkin_json]}
-    message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.165.0, spans that the kafka receiver reads with the zipkin_proto
-      or zipkin_json encoding carry the cloud.resource_id resource attribute instead of faas.id.
-      Update dashboards, monitors and processors that use faas.id on these spans. Details:
-      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
-    examples:
-      fires:
-        - {traces: {encoding: zipkin_proto}}
-        - {traces: {encoding: zipkin_json}}
-      quiet:
-        - {traces: {encoding: zipkin_thrift}}
-        - {traces: {encoding: jaeger_proto}}
-        - {}
-
-  - id: kafka-exporter-zipkin-cloud-resource
-    kind: exporter
-    types: [kafka]
-    upstream: v0.165.0
-    remove_in: v2.21.0
-    match:
-      all:
-        - {path: [traces, encoding], one_of: [zipkin_proto, zipkin_json]}
-    message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.165.0, the kafka exporter's zipkin_proto and zipkin_json
-      encodings write the cloud.resource_id tag instead of faas.id. Update consumers of the topic
-      that read faas.id. Details:
-      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
-    examples:
-      fires:
-        - {traces: {encoding: zipkin_proto}}
-        - {traces: {encoding: zipkin_json}}
-      quiet:
-        - {traces: {encoding: otlp_proto}}
-        - {}
-
   - id: prometheus-exporter-resource-to-telemetry
     kind: exporter
     types: [prometheus]
@@ -99,8 +31,7 @@ changes:
       all:
         - {path: [resource_to_telemetry_conversion, enabled], equals: true}
     message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.166.0, the prometheus exporter ignores
+      Upcoming change in Observe Agent v2.21.0: the prometheus exporter ignores
       resource_to_telemetry_conversion, so resource attributes are no longer added as metric labels.
       Replace it with resource_constant_labels: enabled: true adds them all, and included or
       excluded choose which. Details:
@@ -122,9 +53,8 @@ changes:
       all:
         - {path: [translation_strategy], one_of: [NoUTF8EscapingWithSuffixes, NoTranslation]}
     message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.166.0, with translation_strategy NoUTF8EscapingWithSuffixes or
-      NoTranslation, the prometheus exporter replaces characters such as dots in metric and label
+      Upcoming change in Observe Agent v2.21.0: with translation_strategy NoUTF8EscapingWithSuffixes
+      or NoTranslation, the prometheus exporter replaces characters such as dots in metric and label
       names with underscores when the scraper requests a format without an escaping parameter.
       Scrapers that request escaping=allow-utf-8 still get UTF-8 names. Update dashboards and
       monitors that use the UTF-8 names. Details:
@@ -146,10 +76,9 @@ changes:
       all:
         - {path: [collection_interval], absent: true}
     message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.166.0, the sql_query receiver runs its queries every 60 seconds
-      by default instead of every 10 seconds. To keep 10 seconds, set collection_interval: 10s.
-      Details: https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+      Upcoming change in Observe Agent v2.21.0: the sql_query receiver runs its queries every 60
+      seconds by default instead of every 10 seconds. To keep 10 seconds, set collection_interval:
+      10s. Details: https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
         - {}
@@ -166,10 +95,9 @@ changes:
       all:
         - {path: [s3downloader, max_unmarshal_size], absent: true}
     message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.166.0, the aws_s3 receiver fails objects larger than 256 MiB
-      after decompression when its decoder doesn't stream them. If your objects can be larger, set
-      s3downloader.max_unmarshal_size. Details:
+      Upcoming change in Observe Agent v2.21.0: the aws_s3 receiver fails objects larger than 256
+      MiB after decompression when its decoder doesn't stream them. If your objects can be larger,
+      set s3downloader.max_unmarshal_size. Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
@@ -187,8 +115,7 @@ changes:
       all:
         - {path: [metrics, sqlserver.lock.wait.count, enabled], equals: true}
     message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.166.0, sqlserver.lock.wait.count carries
+      Upcoming change in Observe Agent v2.21.0: sqlserver.lock.wait.count carries
       sqlserver.workload_group.name, so it reports one data point per Resource Governor workload
       group. Update dashboards and monitors that use it. Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
@@ -208,8 +135,7 @@ changes:
       all:
         - {path: [metrics, sqlserver.memory.usage, enabled], equals: true}
     message: >-
-      Upcoming change in Observe Agent v2.21.0, which updates the OpenTelemetry Collector from
-      v0.164.1 to v0.166.0: from v0.166.0, sqlserver.memory.usage carries
+      Upcoming change in Observe Agent v2.21.0: sqlserver.memory.usage carries
       sqlserver.resource_pool.name, so it reports one data point per Resource Governor resource
       pool. Update dashboards and monitors that use it. Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
