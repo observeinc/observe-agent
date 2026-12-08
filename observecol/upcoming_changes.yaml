@@ -28,20 +28,23 @@ changes:
     upstream: v0.166.0
     remove_in: v2.21.0
     match:
-      all:
-        - {path: [resource_to_telemetry_conversion, enabled], equals: true}
+      check: prometheus_resource_to_telemetry
     message: >-
-      Upcoming change in Observe Agent v2.21.0: the prometheus exporter ignores
-      resource_to_telemetry_conversion, so resource attributes are no longer added as metric labels.
-      Replace it with resource_constant_labels: enabled: true adds them all, and included or
-      excluded choose which. Details:
+      Upcoming change in Observe Agent v2.21.0: the prometheus exporter rejects any non-empty
+      resource_to_telemetry_conversion block at startup. Remove resource_to_telemetry_conversion
+      and replace it with resource_constant_labels, using included: ["*"] to keep all resource
+      attributes or specific patterns under included and excluded (do not set enabled under
+      resource_constant_labels). Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
         - {resource_to_telemetry_conversion: {enabled: true}}
+        - {resource_to_telemetry_conversion: {exclude_service_attributes: true}}
+        - {resource_to_telemetry_conversion: {included: ["service.*"]}}
+        - {resource_to_telemetry_conversion: {excluded: ["host.*"]}}
       quiet:
         - {resource_to_telemetry_conversion: {enabled: false}}
-        - {resource_constant_labels: {enabled: true}}
+        - {resource_constant_labels: {included: ["*"]}}
         - {}
 
   - id: prometheus-exporter-utf8-escaping
@@ -97,7 +100,8 @@ changes:
     message: >-
       Upcoming change in Observe Agent v2.21.0: the aws_s3 receiver fails objects larger than 256
       MiB after decompression when its decoder doesn't stream them. If your objects can be larger,
-      set s3downloader.max_unmarshal_size. Details:
+      set s3downloader.max_unmarshal_size when you upgrade to v2.21.0 (this setting is added in
+      v2.21.0 and is not accepted on v2.20.0). Details:
       https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
@@ -156,10 +160,11 @@ changes:
         - {path: [add_metric_suffixes], one_of: [true, false]}
     message: >-
       Upcoming change in Observe Agent v2.21.0: the prometheus exporter removes the deprecated
-      add_metric_suffixes option, so a configuration that still sets it will fail to load. Remove
-      add_metric_suffixes and use translation_strategy instead (for example,
-      translation_strategy: UnderscoreEscapingWithoutSuffixes replaces add_metric_suffixes: false).
-      Details: https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+      add_metric_suffixes option, so a configuration that still sets it will fail to load. The
+      option is already ignored by default, so remove add_metric_suffixes to keep the current
+      metric names (or set translation_strategy: UnderscoreEscapingWithoutSuffixes only if you
+      disabled the exporter.prometheusexporter.DisableAddMetricSuffixes feature gate). Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
     examples:
       fires:
         - {add_metric_suffixes: true}
@@ -254,6 +259,8 @@ changes:
       fires:
         - {tls: {ca_file: /etc/ssl/ca.crt}}
         - {tls: {ca_pem: "-----BEGIN CERTIFICATE-----"}}
+        - {http: {tls: {ca_file: /etc/ssl/ca.crt}}}
+        - {grpc: {tls: {ca_pem: "-----BEGIN CERTIFICATE-----"}}}
       quiet:
         - {tls: {ca_file: /etc/ssl/ca.crt, client_ca_file: /etc/ssl/client-ca.crt}}
         - {tls: {cert_file: /etc/ssl/srv.crt, key_file: /etc/ssl/srv.key}}
