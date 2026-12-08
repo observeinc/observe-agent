@@ -57,7 +57,34 @@ type matchCondition struct {
 }
 
 // upcomingChangeChecks are matches upcoming_changes.yaml can't express as conditions.
-var upcomingChangeChecks = map[string]func(cfg map[string]any) bool{}
+var upcomingChangeChecks = map[string]func(cfg map[string]any) bool{
+	"server_tls_ca_file": hasServerTLSCAWithoutClientCA,
+}
+
+// hasServerTLSCAWithoutClientCA reports whether a server component's TLS config sets ca_file or
+// ca_pem without client_ca_file, which configtls rejects once pkg.configtls.ValidateServerCAFile
+// is enabled by default.
+func hasServerTLSCAWithoutClientCA(cfg map[string]any) bool {
+	for _, path := range [][]string{
+		{"tls"},
+		{"tcp", "tls"},
+		{"protocols", "http", "tls"},
+		{"protocols", "grpc", "tls"},
+	} {
+		raw, ok := lookupPath(cfg, path)
+		if !ok {
+			continue
+		}
+		tlsCfg, _ := raw.(map[string]any)
+		caFile, _ := tlsCfg["ca_file"].(string)
+		caPem, _ := tlsCfg["ca_pem"].(string)
+		clientCAFile, _ := tlsCfg["client_ca_file"].(string)
+		if (caFile != "" || caPem != "") && clientCAFile == "" {
+			return true
+		}
+	}
+	return false
+}
 
 var (
 	upcomingChangeKinds = []string{"receiver", "processor", "exporter", "connector", "extension"}
