@@ -145,3 +145,116 @@ changes:
       quiet:
         - {metrics: {sqlserver.memory.usage: {enabled: false}}}
         - {}
+
+  - id: prometheus-exporter-remove-add-metric-suffixes
+    kind: exporter
+    types: [prometheus]
+    upstream: v0.167.0
+    remove_in: v2.21.0
+    match:
+      all:
+        - {path: [add_metric_suffixes], one_of: [true, false]}
+    message: >-
+      Upcoming change in Observe Agent v2.21.0: the prometheus exporter removes the deprecated
+      add_metric_suffixes option, so a configuration that still sets it will fail to load. Remove
+      add_metric_suffixes and use translation_strategy instead (for example,
+      translation_strategy: UnderscoreEscapingWithoutSuffixes replaces add_metric_suffixes: false).
+      Details: https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {add_metric_suffixes: true}
+        - {add_metric_suffixes: false}
+        - {add_metric_suffixes: false, translation_strategy: UnderscoreEscapingWithoutSuffixes}
+      quiet:
+        - {translation_strategy: UnderscoreEscapingWithoutSuffixes}
+        - {}
+
+  - id: k8s-cluster-default-interval
+    kind: receiver
+    types: [k8s_cluster]
+    upstream: v0.167.0
+    remove_in: v2.21.0
+    match:
+      all:
+        - {path: [collection_interval], absent: true}
+    message: >-
+      Upcoming change in Observe Agent v2.21.0: the k8s_cluster receiver reports metrics every 60
+      seconds by default instead of every 10 seconds. To keep 10 seconds, set
+      collection_interval: 10s. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {}
+      quiet:
+        - {collection_interval: 10s}
+        - {collection_interval: 60s}
+
+  - id: server-tls-ca-file-receiver
+    kind: receiver
+    types: [otlp, collectd, syslog, tcp_log, tcplog]
+    upstream: v0.167.0
+    remove_in: v2.21.0
+    match:
+      check: server_tls_ca_file
+    message: >-
+      Upcoming change in Observe Agent v2.21.0: server TLS configurations that set ca_file or
+      ca_pem without client_ca_file are rejected at startup, because servers do not use ca_file or
+      ca_pem. Remove ca_file/ca_pem if you do not need client certificate verification, or set
+      client_ca_file instead. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {tls: {ca_file: /etc/ssl/ca.crt}}
+        - {tls: {ca_pem: "-----BEGIN CERTIFICATE-----"}}
+        - {tcp: {tls: {ca_file: /etc/ssl/ca.crt}}}
+        - {protocols: {grpc: {tls: {ca_file: /etc/ssl/ca.crt}}}}
+        - {protocols: {http: {tls: {ca_pem: "-----BEGIN CERTIFICATE-----"}}}}
+      quiet:
+        - {tls: {ca_file: /etc/ssl/ca.crt, client_ca_file: /etc/ssl/client-ca.crt}}
+        - {tls: {client_ca_file: /etc/ssl/client-ca.crt}}
+        - {protocols: {grpc: {tls: {cert_file: /etc/ssl/srv.crt, key_file: /etc/ssl/srv.key}}}}
+        - {}
+
+  - id: server-tls-ca-file-exporter
+    kind: exporter
+    types: [prometheus]
+    upstream: v0.167.0
+    remove_in: v2.21.0
+    match:
+      check: server_tls_ca_file
+    message: >-
+      Upcoming change in Observe Agent v2.21.0: server TLS configurations that set ca_file or
+      ca_pem without client_ca_file are rejected at startup, because servers do not use ca_file or
+      ca_pem. Remove ca_file/ca_pem if you do not need client certificate verification, or set
+      client_ca_file instead. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {tls: {ca_file: /etc/ssl/ca.crt}}
+        - {tls: {ca_pem: "-----BEGIN CERTIFICATE-----"}}
+      quiet:
+        - {tls: {ca_file: /etc/ssl/ca.crt, client_ca_file: /etc/ssl/client-ca.crt}}
+        - {tls: {cert_file: /etc/ssl/srv.crt, key_file: /etc/ssl/srv.key}}
+        - {}
+
+  - id: server-tls-ca-file-extension
+    kind: extension
+    types: [health_check, zpages]
+    upstream: v0.167.0
+    remove_in: v2.21.0
+    match:
+      check: server_tls_ca_file
+    message: >-
+      Upcoming change in Observe Agent v2.21.0: server TLS configurations that set ca_file or
+      ca_pem without client_ca_file are rejected at startup, because servers do not use ca_file or
+      ca_pem. Remove ca_file/ca_pem if you do not need client certificate verification, or set
+      client_ca_file instead. Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {tls: {ca_file: /etc/ssl/ca.crt}}
+        - {tls: {ca_pem: "-----BEGIN CERTIFICATE-----"}}
+      quiet:
+        - {tls: {ca_file: /etc/ssl/ca.crt, client_ca_file: /etc/ssl/client-ca.crt}}
+        - {tls: {cert_file: /etc/ssl/srv.crt, key_file: /etc/ssl/srv.key}}
+        - {}
