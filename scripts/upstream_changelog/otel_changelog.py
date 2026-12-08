@@ -15,6 +15,8 @@ ALIASES = {
     "pkg/coreinternal": "internal/coreinternal",
     "pkg/fileconsumer": "pkg/stanza",
     "pkg/prometheus": "pkg/translator/prometheus",
+    "pkg/jaeger": "pkg/translator/jaeger",
+    "pkg/zipkin": "pkg/translator/zipkin",
     "extension/storage/filestorage": "extension/filestorage",
     "extension/storage": "extension/filestorage",
     "processor/transformprocessor/internal/logparsingfuncs": "processor/transform",
