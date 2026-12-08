@@ -6,9 +6,10 @@
   default: disabled
   from_version: v0.120.0
 - id: connector.routing.defaultErrorModeIgnore
-  stage: Beta
+  stage: Stable
   default: enabled
   from_version: v0.155.0
+  to_version: v0.166.0
 - id: connector.spanmetrics.excludeResourceMetrics
   stage: Alpha
   default: disabled
@@ -85,11 +86,6 @@
   stage: Beta
   default: enabled
   from_version: v0.89.0
-- id: filelog.protobufCheckpointEncoding
-  stage: Stable
-  default: enabled
-  from_version: v0.148.0
-  to_version: v0.165.0
 - id: filelog.requireExplicitTopN
   stage: Alpha
   default: disabled
@@ -135,9 +131,14 @@
   default: disabled
   from_version: v0.133.0
 - id: pkg.confighttp.PrioritizeNewKeepalive
-  stage: Beta
+  stage: Stable
   default: enabled
   from_version: v0.162.0
+  to_version: v0.166.0
+- id: pkg.configmiddleware.CustomTCPRouting
+  stage: Alpha
+  default: disabled
+  from_version: v0.164.0
 - id: pkg.experimentalmetricmetadata.useEntityEventsSpecification
   stage: Alpha
   default: disabled
@@ -146,6 +147,10 @@
   stage: Alpha
   default: disabled
   from_version: v0.158.0
+- id: pkg.ottl.enableDynamicMapKeys
+  stage: Alpha
+  default: disabled
+  from_version: v0.164.0
 - id: pkg.ottl.functions.enableDynamicSliceArguments
   stage: Beta
   default: enabled
@@ -154,51 +159,61 @@
   stage: Alpha
   default: disabled
   from_version: v0.163.0
+- id: pkg.prometheus.KeepIdentifyingResourceAttributes
+  stage: Alpha
+  default: disabled
+  from_version: v0.165.0
 - id: pkg.stanza.addDefaultScopeName
   stage: Beta
   default: enabled
   from_version: v0.162.0
 - id: pkg.translator.jaeger.DontEmitV0HttpConventions
-  stage: Alpha
-  default: disabled
+  stage: Beta
+  default: enabled
   from_version: v0.158.0
 - id: pkg.translator.jaeger.EmitV1HttpConventions
+  stage: Beta
+  default: enabled
+  from_version: v0.158.0
+- id: pkg.translator.prometheus.CorrectUCUMUnits
   stage: Alpha
   default: disabled
-  from_version: v0.158.0
+  from_version: v0.165.0
 - id: pkg.translator.prometheus.PermissiveLabelSanitization
   stage: Stable
   default: enabled
   from_version: v0.55.0
   to_version: v0.166.0
 - id: pkg.translator.zipkin.DontEmitV0CloudResourceConventions
-  stage: Alpha
-  default: disabled
+  stage: Beta
+  default: enabled
   from_version: v0.155.0
 - id: pkg.translator.zipkin.DontEmitV0HttpConventions
   stage: Beta
   default: enabled
   from_version: v0.154.0
 - id: pkg.translator.zipkin.DontEmitV0NetworkConventions
-  stage: Beta
+  stage: Stable
   default: enabled
   from_version: v0.147.0
+  to_version: v0.166.0
 - id: pkg.translator.zipkin.DontEmitV0ScopeConventions
   stage: Beta
   default: enabled
   from_version: v0.154.0
 - id: pkg.translator.zipkin.EmitV1CloudResourceConventions
-  stage: Alpha
-  default: disabled
+  stage: Beta
+  default: enabled
   from_version: v0.155.0
 - id: pkg.translator.zipkin.EmitV1HttpConventions
   stage: Beta
   default: enabled
   from_version: v0.154.0
 - id: pkg.translator.zipkin.EmitV1NetworkConventions
-  stage: Beta
+  stage: Stable
   default: enabled
   from_version: v0.147.0
+  to_version: v0.166.0
 - id: pkg.translator.zipkin.EmitV1ScopeConventions
   stage: Beta
   default: enabled
@@ -207,6 +222,10 @@
   stage: Beta
   default: enabled
   from_version: v0.89.0
+- id: processor.azuredetector.RenameResourceGroupAttribute
+  stage: Alpha
+  default: disabled
+  from_version: v0.165.0
 - id: processor.k8sattributes.DontEmitV0K8sConventions
   stage: Beta
   default: enabled
@@ -243,6 +262,10 @@
   stage: Alpha
   default: disabled
   from_version: v0.159.0
+- id: processor.resourcedetection.openshift.removeCloudNameRegion
+  stage: Alpha
+  default: disabled
+  from_version: v0.165.0
 - id: processor.tailsamplingprocessor.metricstatcountbytessampled
   stage: Alpha
   default: disabled
@@ -263,6 +286,10 @@
   stage: Alpha
   default: disabled
   from_version: v0.154.0
+- id: processor.transform.enableExperimentalFunctions
+  stage: Alpha
+  default: disabled
+  from_version: v0.165.0
 - id: receiver.awsecscontainermetrics.DontEmitV0ContainerConventions
   stage: Alpha
   default: disabled
@@ -287,11 +314,6 @@
   stage: Alpha
   default: disabled
   from_version: v0.164.0
-- id: receiver.kafkametricsreceiver.UseFranzGo
-  stage: Stable
-  default: enabled
-  from_version: v0.137.0
-  to_version: v0.154.0
 - id: receiver.kubeletstats.cpuUsageScrapeBased
   stage: Beta
   default: enabled
@@ -308,6 +330,10 @@
   stage: Alpha
   default: disabled
   from_version: v0.156.0
+- id: receiver.prometheus.UseTargetUrlForServerAddress
+  stage: Alpha
+  default: disabled
+  from_version: v0.165.0
 - id: receiver.prometheusreceiver.EnableCreatedTimestampZeroIngestion
   stage: Alpha
   default: disabled
