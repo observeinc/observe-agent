@@ -82,12 +82,12 @@ func NewOtelConfigFromConfmap(conf *confmap.Conf) *OtelConfig {
 }
 
 // ApplyTo replaces the content of conf with this configuration.
-func (c *OtelConfig) ApplyTo(conf *confmap.Conf) error {
+//
+// The content is replaced directly, not merged: with the confmap.enableMergeAppendOption feature gate
+// on, Conf.Merge unwraps every xconfmap.ExpandedValue.
+func (c *OtelConfig) ApplyTo(conf *confmap.Conf) {
 	c.dropEmptySections()
-	for key := range xconfmap.ToStringMapRaw(conf) {
-		conf.Delete(key)
-	}
-	return conf.Merge(confmap.NewFromStringMap(c.raw))
+	*conf = *confmap.NewFromStringMap(c.raw)
 }
 
 // ToYAML renders the configuration with a 2-space indent. Empty component sections are left out;
@@ -123,7 +123,7 @@ func (c *OtelConfig) Component(kind ComponentKind, id string) *Component {
 	if _, ok := section[id]; !ok {
 		return nil
 	}
-	return &Component{cfg: c, Kind: kind, ID: id}
+	return &Component{cfg: c, kind: kind, id: id}
 }
 
 // ComponentsOfType returns the components of a kind with the given type, for example every
@@ -132,7 +132,7 @@ func (c *OtelConfig) ComponentsOfType(kind ComponentKind, typ string) []*Compone
 	var out []*Component
 	for _, id := range c.Components(kind) {
 		if ParseComponentID(id).Type == typ {
-			out = append(out, &Component{cfg: c, Kind: kind, ID: id})
+			out = append(out, &Component{cfg: c, kind: kind, id: id})
 		}
 	}
 	return out
@@ -166,7 +166,8 @@ func (c *OtelConfig) RetainPipelines(names ...string) error {
 }
 
 // RetainExtensions deletes every extension that is not listed, and sets service.extensions to the
-// list. It fails if a listed extension is not defined.
+// list. It fails if a listed extension is not defined. It does not check extension references inside
+// component configs; Validate reports the ones it leaves dangling.
 func (c *OtelConfig) RetainExtensions(ids ...string) error {
 	section, _ := c.raw[string(Extensions)].(map[string]any)
 	for _, id := range ids {
@@ -192,6 +193,10 @@ func (c *OtelConfig) RetainExtensions(ids ...string) error {
 
 // RemoveComponent deletes a component and every reference to it in the service. It reports whether
 // the component was defined.
+//
+// It keeps references to a removed extension inside component configs (see
+// componentExtensionRefPaths): deleting a key such as storage would silently change how the
+// component works. Validate reports these references.
 func (c *OtelConfig) RemoveComponent(kind ComponentKind, id string) bool {
 	section, _ := c.raw[string(kind)].(map[string]any)
 	_, found := section[id]
@@ -202,7 +207,8 @@ func (c *OtelConfig) RemoveComponent(kind ComponentKind, id string) bool {
 }
 
 // RemoveUnusedComponents deletes every component that no pipeline references, and every extension
-// that service.extensions doesn't list.
+// that neither service.extensions lists nor a kept component references (see
+// componentExtensionRefPaths).
 //
 // A connector is only usable if one pipeline exports to it and another receives from it. Other
 // connectors are also removed from the pipelines that list them; this repeats until no connector
@@ -236,6 +242,12 @@ func (c *OtelConfig) RemoveUnusedComponents() {
 		for _, id := range c.references(kind) {
 			used[id] = true
 		}
+		if kind == Extensions {
+			// Extensions come last, so only components that are kept count.
+			for _, ref := range c.componentExtensionRefs() {
+				used[ref.extension] = true
+			}
+		}
 		section, _ := c.raw[string(kind)].(map[string]any)
 		for id := range section {
 			if !used[id] {
@@ -246,9 +258,11 @@ func (c *OtelConfig) RemoveUnusedComponents() {
 	c.dropEmptySections()
 }
 
-// RenameComponent changes the ID of a component and every reference to it in the service. If a
-// component with the new ID is already defined, the two are merged and the values of the renamed
-// component win on conflict. It fails if no component has the old ID.
+// RenameComponent changes the ID of a component and every reference to it in the service. For an
+// extension, it also updates the references inside component configs (see
+// componentExtensionRefPaths). If a component with the new ID is already defined, the two are
+// merged and the values of the renamed component win on conflict. It fails if no component has the
+// old ID.
 func (c *OtelConfig) RenameComponent(kind ComponentKind, from, to ComponentID) error {
 	oldID, newID := from.String(), to.String()
 	section, _ := c.raw[string(kind)].(map[string]any)
@@ -271,11 +285,22 @@ func (c *OtelConfig) RenameComponent(kind ComponentKind, from, to ComponentID) e
 		}
 		return ref, true
 	})
+	if kind == Extensions {
+		for _, ref := range c.componentExtensionRefs() {
+			if ref.extension == oldID {
+				if err := c.Component(ref.kind, ref.id).Set(newID, ref.path...); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	return nil
 }
 
 // Validate checks that every service reference is a component ID of a defined component, and that
-// every pipeline has at least one receiver and one exporter.
+// every pipeline has at least one receiver and one exporter. It also checks that each extension a
+// component config references (see componentExtensionRefPaths) is defined and listed in
+// service.extensions; extension references under other keys are not checked.
 func (c *OtelConfig) Validate() error {
 	var errs []error
 	for _, name := range c.Pipelines() {
@@ -306,27 +331,87 @@ func (c *OtelConfig) Validate() error {
 			}
 		}
 	}
+	enabled := refList(c.service()["extensions"])
+	for _, ref := range c.componentExtensionRefs() {
+		switch {
+		case !c.isDefined(Extensions, ref.extension):
+			errs = append(errs, fmt.Errorf("%s %q %s references extension %q, which is not defined", ref.kind.singular(), ref.id, strings.Join(ref.path, "."), ref.extension))
+		case !slices.Contains(enabled, ref.extension):
+			errs = append(errs, fmt.Errorf("%s %q %s references extension %q, which service.extensions does not list", ref.kind.singular(), ref.id, strings.Join(ref.path, "."), ref.extension))
+		}
+	}
 	return errors.Join(errs...)
 }
 
-// Component is a reference to one component definition in an OtelConfig.
+// componentExtensionRefPaths are the keys in a component config that hold an extension ID: the
+// storage for receivers and processors, the persistent queue of exporters, and authenticators.
+// Extension references under other keys are not tracked.
+var componentExtensionRefPaths = [][]string{
+	{"storage"},
+	{"sending_queue", "storage"},
+	{"auth", "authenticator"},
+}
+
+// extensionRef is a reference to an extension inside a component config.
+type extensionRef struct {
+	kind      ComponentKind
+	id        string
+	path      []string
+	extension string
+}
+
+// componentExtensionRefs returns the extension references at componentExtensionRefPaths in every
+// component that is not an extension.
+func (c *OtelConfig) componentExtensionRefs() []extensionRef {
+	var out []extensionRef
+	for _, kind := range ComponentKinds {
+		if kind == Extensions {
+			continue
+		}
+		for _, id := range c.Components(kind) {
+			comp := c.Component(kind, id)
+			for _, path := range componentExtensionRefPaths {
+				v, _ := comp.Get(path...)
+				if ext, ok := refID(v); ok && ext != "" {
+					out = append(out, extensionRef{kind: kind, id: id, path: path, extension: ext})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Component is a reference to one component definition in an OtelConfig. After the component is
+// renamed or removed, Get and Delete find nothing and Set fails.
 type Component struct {
 	cfg  *OtelConfig
-	Kind ComponentKind
-	ID   string
+	kind ComponentKind
+	id   string
 }
+
+// Kind returns the kind of the component.
+func (comp *Component) Kind() ComponentKind { return comp.kind }
+
+// ID returns the component ID, for example "otlp_http/observe".
+func (comp *Component) ID() string { return comp.id }
 
 // Get returns the value at a path in the component's configuration, for example
 // Get("sending_queue", "enabled"). A path segment selects a list element by its index.
 func (comp *Component) Get(path ...string) (any, bool) {
-	return getPath(comp.root(false), path)
+	root, _ := comp.root(false)
+	return getPath(root, path)
 }
 
 // Set writes a value at a path in the component's configuration and creates the maps it needs. It
-// fails if the path goes through a scalar or a list index that is out of range.
+// fails if the component is no longer defined, or if the path goes through a scalar or a list
+// index that is out of range.
 func (comp *Component) Set(value any, path ...string) error {
-	if err := setPath(comp.root(true), value, path); err != nil {
-		return fmt.Errorf("%s %q: %w", comp.Kind.singular(), comp.ID, err)
+	root, err := comp.root(true)
+	if err != nil {
+		return fmt.Errorf("%s %q %w", comp.kind.singular(), comp.id, err)
+	}
+	if err := setPath(root, value, path); err != nil {
+		return fmt.Errorf("%s %q: %w", comp.kind.singular(), comp.id, err)
 	}
 	return nil
 }
@@ -334,23 +419,28 @@ func (comp *Component) Set(value any, path ...string) error {
 // Delete removes the value at a path in the component's configuration. A list element is removed
 // from its list. It reports whether the value existed.
 func (comp *Component) Delete(path ...string) bool {
-	return deletePath(comp.root(false), path)
+	root, _ := comp.root(false)
+	return deletePath(root, path)
 }
 
-// root returns the component's configuration map. With create, it creates the section and the map
-// if they are missing; a component defined as null gets an empty map.
-func (comp *Component) root(create bool) map[string]any {
-	section, _ := comp.cfg.raw[string(comp.Kind)].(map[string]any)
-	if section == nil && create {
-		section = map[string]any{}
-		comp.cfg.raw[string(comp.Kind)] = section
+// root returns the component's configuration map. With create, a component defined as null gets an
+// empty map; it fails if the component is not defined or its configuration is not a map.
+func (comp *Component) root(create bool) (map[string]any, error) {
+	section, _ := comp.cfg.raw[string(comp.kind)].(map[string]any)
+	value, defined := section[comp.id]
+	if !defined {
+		return nil, errors.New("is not defined")
 	}
-	m, _ := section[comp.ID].(map[string]any)
-	if m == nil && create {
-		m = map[string]any{}
-		section[comp.ID] = m
+	if value == nil && create {
+		m := map[string]any{}
+		section[comp.id] = m
+		return m, nil
 	}
-	return m
+	m, ok := value.(map[string]any)
+	if !ok && value != nil {
+		return nil, fmt.Errorf("has a %T configuration, not a map", value)
+	}
+	return m, nil
 }
 
 // Telemetry returns the collector's own telemetry settings, service.telemetry.

@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/collector/confmap/provider/envprovider"
 	"go.opentelemetry.io/collector/confmap/provider/yamlprovider"
 	"go.opentelemetry.io/collector/confmap/xconfmap"
+	"go.opentelemetry.io/collector/featuregate"
 )
 
 const testOtelConfig = `
@@ -76,7 +77,7 @@ func TestOtelConfigList(t *testing.T) {
 
 	var ids []string
 	for _, comp := range cfg.ComponentsOfType(Exporters, "otlp_http") {
-		ids = append(ids, comp.ID)
+		ids = append(ids, comp.ID())
 	}
 	assert.Equal(t, []string{"otlp_http/observe", "otlp_http/other"}, ids)
 	assert.Nil(t, cfg.Component(Exporters, "missing"))
@@ -233,6 +234,119 @@ func TestOtelConfigValidateReferenceTypes(t *testing.T) {
 	}
 }
 
+func TestComponentHandleAfterRemoval(t *testing.T) {
+	for name, remove := range map[string]func(cfg *OtelConfig){
+		"renamed": func(cfg *OtelConfig) {
+			require.NoError(t, cfg.RenameComponent(Exporters, ParseComponentID("otlp_http/other"), ParseComponentID("otlp_http/x")))
+		},
+		"removed": func(cfg *OtelConfig) { cfg.RemoveComponent(Exporters, "otlp_http/other") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := loadTestOtelConfig(t)
+			comp := cfg.Component(Exporters, "otlp_http/other")
+			remove(cfg)
+			assert.ErrorContains(t, comp.Set("v", "endpoint"), `exporter "otlp_http/other" is not defined`)
+			assert.Nil(t, cfg.Component(Exporters, "otlp_http/other"), "Set does not define the component again")
+		})
+	}
+}
+
+func TestComponentHandleForNullComponent(t *testing.T) {
+	cfg, err := NewOtelConfigFromYAML([]byte("processors:\n  batch:\n"))
+	require.NoError(t, err)
+	require.NoError(t, cfg.Component(Processors, "batch").Set("5s", "timeout"))
+	v, _ := cfg.Component(Processors, "batch").Get("timeout")
+	assert.Equal(t, "5s", v)
+}
+
+func TestOtelConfigApplyToWithMergeAppendGate(t *testing.T) {
+	const gate = "confmap.enableMergeAppendOption"
+	require.NoError(t, featuregate.GlobalRegistry().Set(gate, true))
+	t.Cleanup(func() { require.NoError(t, featuregate.GlobalRegistry().Set(gate, false)) })
+	t.Setenv("EXTRA_EXPORTER", "true")
+
+	conf := resolveWithEnv(t, `
+exporters:
+  otlphttp/observe: {}
+  "true": {}
+service:
+  pipelines:
+    traces:
+      exporters: [otlphttp/observe, "${env:EXTRA_EXPORTER}"]
+`)
+	cfg := NewOtelConfigFromConfmap(conf)
+	require.NoError(t, cfg.RenameComponent(Exporters, ParseComponentID("otlphttp/observe"), ParseComponentID("otlp_http/observe")))
+	cfg.ApplyTo(conf)
+
+	pipeline := xconfmap.ToStringMapRaw(conf)["service"].(map[string]any)["pipelines"].(map[string]any)["traces"].(map[string]any)
+	assert.Equal(t, []any{"otlp_http/observe", xconfmap.ExpandedValue{Value: true, Original: "true"}}, pipeline["exporters"])
+}
+
+func TestOtelConfigComponentExtensionRefs(t *testing.T) {
+	const yamlConfig = `
+receivers:
+  file_log:
+    storage: file_storage
+exporters:
+  otlp_http/observe:
+    auth:
+      authenticator: bearertokenauth
+    sending_queue:
+      storage: file_storage
+extensions:
+  health_check: {}
+  bearertokenauth: {}
+  file_storage: {}
+service:
+  extensions: [health_check, bearertokenauth, file_storage]
+  pipelines:
+    logs:
+      receivers: [file_log]
+      exporters: [otlp_http/observe]
+`
+	load := func(t *testing.T) *OtelConfig {
+		cfg, err := NewOtelConfigFromYAML([]byte(yamlConfig))
+		require.NoError(t, err)
+		require.NoError(t, cfg.Validate())
+		return cfg
+	}
+
+	t.Run("retain and remove unused leave a dangling reference that validate reports", func(t *testing.T) {
+		cfg := load(t)
+		require.NoError(t, cfg.RetainExtensions("health_check", "file_storage"))
+		cfg.RemoveUnusedComponents()
+		assert.ErrorContains(t, cfg.Validate(), `exporter "otlp_http/observe" auth.authenticator references extension "bearertokenauth", which is not defined`)
+	})
+
+	t.Run("remove unused keeps an extension that a component uses", func(t *testing.T) {
+		cfg := load(t)
+		cfg.service()["extensions"] = []any{"health_check", "file_storage"}
+		cfg.RemoveUnusedComponents()
+		assert.Equal(t, []string{"bearertokenauth", "file_storage", "health_check"}, cfg.Components(Extensions))
+		assert.ErrorContains(t, cfg.Validate(), `exporter "otlp_http/observe" auth.authenticator references extension "bearertokenauth", which service.extensions does not list`)
+	})
+
+	t.Run("rename updates component references", func(t *testing.T) {
+		cfg := load(t)
+		require.NoError(t, cfg.RenameComponent(Extensions, ParseComponentID("file_storage"), ParseComponentID("file_storage/agent")))
+		storage, _ := cfg.Component(Receivers, "file_log").Get("storage")
+		assert.Equal(t, "file_storage/agent", storage)
+		storage, _ = cfg.Component(Exporters, "otlp_http/observe").Get("sending_queue", "storage")
+		assert.Equal(t, "file_storage/agent", storage)
+		assert.NoError(t, cfg.Validate())
+	})
+
+	t.Run("remove keeps component references, and validate reports them", func(t *testing.T) {
+		cfg := load(t)
+		require.True(t, cfg.RemoveComponent(Extensions, "file_storage"))
+		storage, _ := cfg.Component(Receivers, "file_log").Get("storage")
+		assert.Equal(t, "file_storage", storage)
+		err := cfg.Validate()
+		assert.ErrorContains(t, err, `receiver "file_log" storage references extension "file_storage", which is not defined`)
+		assert.ErrorContains(t, err, `exporter "otlp_http/observe" sending_queue.storage references extension "file_storage", which is not defined`)
+	})
+}
+
 func TestOtelConfigConfmapRoundTrip(t *testing.T) {
 	conf := confmap.NewFromStringMap(map[string]any{
 		"exporters": map[string]any{"otlphttp/observe": map[string]any{"endpoint": "a"}},
@@ -242,7 +356,7 @@ func TestOtelConfigConfmapRoundTrip(t *testing.T) {
 	})
 	cfg := NewOtelConfigFromConfmap(conf)
 	require.NoError(t, cfg.RenameComponent(Exporters, ParseComponentID("otlphttp/observe"), ParseComponentID("otlp_http/observe")))
-	require.NoError(t, cfg.ApplyTo(conf))
+	cfg.ApplyTo(conf)
 	assert.Equal(t, "a", conf.Get("exporters::otlp_http/observe::endpoint"))
 	assert.False(t, conf.IsSet("exporters::otlphttp/observe"))
 	assert.Equal(t, []any{"otlp_http/observe"}, conf.Get("service::pipelines::logs::exporters"))
@@ -322,7 +436,7 @@ service:
 		conf := resolveWithEnv(t, yamlConfig)
 		cfg := NewOtelConfigFromConfmap(conf)
 		require.NoError(t, cfg.RenameComponent(Exporters, ParseComponentID("otlphttp/observe"), ParseComponentID("otlp_http/observe")))
-		require.NoError(t, cfg.ApplyTo(conf))
+		cfg.ApplyTo(conf)
 		pipeline := xconfmap.ToStringMapRaw(conf)["service"].(map[string]any)["pipelines"].(map[string]any)["traces"].(map[string]any)
 		assert.Equal(t, []any{"otlp_http/observe", xconfmap.ExpandedValue{Value: true, Original: "true"}}, pipeline["exporters"])
 	})
@@ -377,7 +491,7 @@ service:
 		conf := resolveWithEnv(t, yamlConfig)
 		cfg := NewOtelConfigFromConfmap(conf)
 		require.NoError(t, cfg.RenameComponent(Exporters, ParseComponentID("otlphttp/observe"), ParseComponentID("otlp_http/observe")))
-		require.NoError(t, cfg.ApplyTo(conf))
+		cfg.ApplyTo(conf)
 		assert.Equal(t, []any{"otlp_http/observe", "debug"}, conf.Get("service::pipelines::traces::exporters"))
 		require.NoError(t, cfg.Validate())
 	})

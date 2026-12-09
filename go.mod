@@ -23,6 +23,7 @@ require (
 	go.opentelemetry.io/collector/confmap/provider/envprovider v1.57.0
 	go.opentelemetry.io/collector/confmap/provider/yamlprovider v1.57.0
 	go.opentelemetry.io/collector/confmap/xconfmap v0.151.0
+	go.opentelemetry.io/collector/featuregate v1.57.0
 	go.opentelemetry.io/collector/otelcol v0.151.0
 	go.opentelemetry.io/collector/pdata v1.57.0
 	go.uber.org/zap v1.28.0
@@ -488,7 +489,6 @@ require (
 	go.opentelemetry.io/collector/extension/extensiontest v0.151.0 // indirect
 	go.opentelemetry.io/collector/extension/xextension v0.151.0 // indirect
 	go.opentelemetry.io/collector/extension/zpagesextension v0.151.0 // indirect
-	go.opentelemetry.io/collector/featuregate v1.57.0 // indirect
 	go.opentelemetry.io/collector/filter v0.151.0 // indirect
 	go.opentelemetry.io/collector/internal/componentalias v0.151.0 // indirect
 	go.opentelemetry.io/collector/internal/fanoutconsumer v0.151.0 // indirect
