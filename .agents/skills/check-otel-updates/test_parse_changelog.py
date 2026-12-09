@@ -13,6 +13,8 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.151.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza v0.151.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v0.151.0
+	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/jaeger v0.151.0
+	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/zipkin v0.151.0
 	go.opentelemetry.io/collector/service v0.151.0
 )
 """
@@ -33,6 +35,8 @@ CONTRIB = """### Images and binaries here: https://example.invalid
   Second continuation line.
 - `pkg/fileconsumer`: Move a gate to beta. (#11)
 - `pkg/stanza/operator/input/tcp`: Subpath of a module we link. (#12)
+- `pkg/jaeger`: Promote HTTP conventions gate. (#15)
+- `pkg/zipkin`: Promote cloud resource conventions gate. (#16)
 - `receiver/notours`: Component we don't build. (#13)
 - `exporter/kafka` bullet without a colon after the tag
 
@@ -91,9 +95,10 @@ class ParseChangelogTest(unittest.TestCase):
         _, ledger = self.ledger()
         prs = sorted(e["prs"][0] for e in ledger)
         # 10: kind-suffix normalisation, 11: pkg/fileconsumer alias and the same PR for pkg/ottl,
-        # 12: pkg/stanza subpath, 14: API-only entry, 20: core pkg/*.
+        # 12: pkg/stanza subpath, 14: API-only entry, 15/16: pkg/jaeger & pkg/zipkin translator
+        # aliases, 20: core pkg/*.
         # Excluded: 2 (Unmaintained), 13 (not built), 19 (repeat block).
-        self.assertEqual(prs, ["10", "11", "11", "12", "14", "20"])
+        self.assertEqual(prs, ["10", "11", "11", "12", "14", "15", "16", "20"])
 
     def test_api_duplicate_is_dropped_in_favour_of_end_user(self):
         res, ledger = self.ledger()
@@ -110,7 +115,7 @@ class ParseChangelogTest(unittest.TestCase):
 
     def test_per_file_entry_counts_are_reported(self):
         res, _ = self.ledger()
-        self.assertIn("contrib-0.999.0.md: 8 entries", res.stderr)
+        self.assertIn("contrib-0.999.0.md: 10 entries", res.stderr)
         self.assertIn("core-0.999.0.md: 2 entries", res.stderr)
 
     def test_continuation_lines_go_into_body(self):
