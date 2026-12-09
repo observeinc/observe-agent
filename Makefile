@@ -21,11 +21,11 @@ all: go-test
 
 ## vendor: Vendors Go modules
 vendor:
-	go mod tidy && go work vendor
-	cd observecol && go mod tidy && go work vendor
-	cd components/processors/observek8sattributesprocessor && go mod tidy && go work vendor
-	cd patches/otel-collector && go mod tidy && go work vendor
-	cd patches/k8sattributesprocessor && go mod tidy && go work vendor
+	@set -e; \
+	work_json=$$(go work edit -json); \
+	dirs=$$(printf '%s' "$$work_json" | python3 -c 'import json,os,sys; d=json.load(sys.stdin); paths=[u["DiskPath"] for u in d.get("Use") or []]+[r["New"]["Path"] for r in d.get("Replace") or [] if os.path.isdir(r["New"]["Path"])]; print("\n".join(dict.fromkeys(paths)))'); \
+	test -n "$$dirs"; \
+	for dir in $$dirs; do (cd "$$dir" && go mod tidy); done; \
 	go mod tidy && go work vendor
 
 ## build: Build all Go packages
