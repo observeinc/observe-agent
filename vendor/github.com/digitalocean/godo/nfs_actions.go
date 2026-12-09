@@ -14,8 +14,18 @@ type NfsActionsService interface {
 	Snapshot(ctx context.Context, nfsShareId string, nfsSnapshotName string, region string) (*NfsAction, *Response, error)
 	Attach(ctx context.Context, nfsShareId string, vpcID string, region string) (*NfsAction, *Response, error)
 	Detach(ctx context.Context, nfsShareId string, vpcID string, region string) (*NfsAction, *Response, error)
+	Reassign(ctx context.Context, nfsShareId, oldVpcID, newVpcID string) (*NfsAction, *Response, error)
 	SwitchPerformanceTier(ctx context.Context, nfsShareId string, tier string) (*NfsAction, *Response, error)
+	// Get retrieves an NFS action by ID, e.g. to poll an action to completion.
+	Get(ctx context.Context, actionID string) (*NfsAction, *Response, error)
 }
+
+// NfsActionStatus values as returned by the NFS API.
+const (
+	NfsActionStatusInProgress = "IN_PROGRESS"
+	NfsActionStatusCompleted  = "COMPLETED"
+	NfsActionStatusFailed     = "ACTION_FAILED"
+)
 
 // NfsActionsServiceOp handles communication with the NFS action related
 // methods of the DigitalOcean API.
@@ -27,7 +37,7 @@ var _ NfsActionsService = &NfsActionsServiceOp{}
 
 // NfsAction represents an NFS action
 type NfsAction struct {
-	ID           int        `json:"id"`
+	ID           string     `json:"id"`
 	Status       string     `json:"status"`
 	Type         string     `json:"type"`
 	StartedAt    *Timestamp `json:"started_at"`
@@ -68,6 +78,12 @@ type NfsAttachParams struct {
 // NfsDetachParams represents parameters for detaching an NFS share from a VPC
 type NfsDetachParams struct {
 	VpcID string `json:"vpc_id"`
+}
+
+// NfsReassignParams represents parameters for reassigning an NFS share from one VPC to another.
+type NfsReassignParams struct {
+	OldVpcID string `json:"old_vpc_id"`
+	NewVpcID string `json:"new_vpc_id"`
 }
 
 // NfsSwitchPerformanceTierParams represents parameters to switch the performance tier of an NFS share.
@@ -123,6 +139,19 @@ func (s *NfsActionsServiceOp) Detach(ctx context.Context, nfsShareId, vpcID, reg
 	return s.doAction(ctx, nfsShareId, request)
 }
 
+// Reassign an NFS share from one VPC to another.
+func (s *NfsActionsServiceOp) Reassign(ctx context.Context, nfsShareId, oldVpcID, newVpcID string) (*NfsAction, *Response, error) {
+	request := &NfsActionRequest{
+		Type: "reassign",
+		Params: &NfsReassignParams{
+			OldVpcID: oldVpcID,
+			NewVpcID: newVpcID,
+		},
+	}
+
+	return s.doAction(ctx, nfsShareId, request)
+}
+
 // Switch performance tier of an NFS share
 func (s *NfsActionsServiceOp) SwitchPerformanceTier(ctx context.Context, nfsShareId string, tier string) (*NfsAction, *Response, error) {
 	request := &NfsActionRequest{
@@ -134,6 +163,29 @@ func (s *NfsActionsServiceOp) SwitchPerformanceTier(ctx context.Context, nfsShar
 
 	return s.doAction(ctx, nfsShareId, request)
 }
+
+// Get retrieves an NFS action by ID.
+func (s *NfsActionsServiceOp) Get(ctx context.Context, actionID string) (*NfsAction, *Response, error) {
+	if actionID == "" {
+		return nil, nil, NewArgError("actionID", "cannot be empty")
+	}
+
+	path := fmt.Sprintf("%s/actions/%s", nfsBasePath, actionID)
+
+	req, err := s.client.NewRequest(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	root := new(nfsActionRoot)
+	resp, err := s.client.Do(ctx, req, root)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	return root.Event, resp, nil
+}
+
 func (s *NfsActionsServiceOp) doAction(ctx context.Context, nfsShareId string, request *NfsActionRequest) (*NfsAction, *Response, error) {
 	if request == nil {
 		return nil, nil, NewArgError("request", "request can't be nil")

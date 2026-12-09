@@ -58,20 +58,28 @@ type matchCondition struct {
 
 // upcomingChangeChecks are matches upcoming_changes.yaml can't express as conditions.
 var upcomingChangeChecks = map[string]func(cfg map[string]any) bool{
-	"tail_sampling_invert_match": func(cfg map[string]any) bool {
-		return !featureGateEnabled(disableInvertDecisionsGate) && reliesOnInvertMatch(cfg)
+	"tail_sampling_invert_match": reliesOnInvertMatch,
+	"hostmetrics_cpu_attribute":  dropsPerCPUSeries,
+	"kafka_removed_options":      usesRemovedKafkaOptions,
+	"transform_removed_options":  usesRemovedTransformOptions,
+	"failover_removed_options": func(cfg map[string]any) bool {
+		return hasAnyPath(cfg, []string{"retry_gap"}, []string{"max_retries"})
 	},
-	"hostmetrics_cpu_attribute": dropsPerCPUSeries,
+	"prometheus_resource_to_telemetry": rejectsResourceToTelemetry,
 }
 
-func featureGateEnabled(id string) bool {
-	enabled := false
+const disableResourceToTelemetryGate = "exporter.prometheus.DisableResourceToTelemetryConversion"
+
+// featureGateOff reports whether a feature gate is registered and disabled. On a build without the
+// gate it reports false, since the gate's upstream default applies after the upgrade.
+func featureGateOff(id string) bool {
+	off := false
 	featuregate.GlobalRegistry().VisitAll(func(g *featuregate.Gate) {
 		if g.ID() == id {
-			enabled = g.IsEnabled()
+			off = !g.IsEnabled()
 		}
 	})
-	return enabled
+	return off
 }
 
 var (
@@ -245,6 +253,76 @@ func dropsPerCPUSeries(cfg map[string]any) bool {
 		if !slices.Contains(attributes, any("cpu")) {
 			return true
 		}
+	}
+	return false
+}
+
+// removedKafkaOptions are the kafka receiver, kafka exporter and kafka_metrics receiver settings
+// that v0.151.0 accepts and upstream removed in v0.160.0. Each one fails the configuration at
+// startup.
+var removedKafkaOptions = [][]string{
+	{"auth", "tls"},
+	{"auth", "plain_text"},
+	{"auth", "sasl", "version"},
+	{"resolve_canonical_bootstrap_servers_only"},
+	{"group_rebalance_strategy"},
+}
+
+// usesRemovedKafkaOptions reports whether a kafka configuration sets a removed option, or sets
+// record_headers as a map, which the kafka exporter only accepts as a list from v0.152.0.
+func usesRemovedKafkaOptions(cfg map[string]any) bool {
+	if _, isMap := cfg["record_headers"].(map[string]any); isMap {
+		return true
+	}
+	return hasAnyPath(cfg, removedKafkaOptions...)
+}
+
+// base64DecodeCall matches a call to the Base64Decode converter. OTTL allows whitespace between a
+// function name and its parenthesis.
+var base64DecodeCall = regexp.MustCompile(`\bBase64Decode\s*\(`)
+
+// usesRemovedTransformOptions reports whether a transform or filter configuration sets
+// flatten_data, removed in v0.165.0, or calls the Base64Decode converter, removed in v0.161.0.
+func usesRemovedTransformOptions(cfg map[string]any) bool {
+	return hasAnyPath(cfg, []string{"flatten_data"}) || containsMatch(cfg, base64DecodeCall)
+}
+
+// rejectsResourceToTelemetry reports whether a prometheus exporter configuration sets any
+// resource_to_telemetry_conversion setting, which the exporter rejects at startup from v0.166.0
+// while the exporter.prometheus.DisableResourceToTelemetryConversion gate is on, as it is by
+// default. Users who turned the gate off keep the setting, so nothing changes for them.
+func rejectsResourceToTelemetry(cfg map[string]any) bool {
+	if featureGateOff(disableResourceToTelemetryGate) {
+		return false
+	}
+	settings, _ := cfg["resource_to_telemetry_conversion"].(map[string]any)
+	enabled, _ := settings["enabled"].(bool)
+	excludeService, _ := settings["exclude_service_attributes"].(bool)
+	included, _ := settings["included"].([]any)
+	excluded, _ := settings["excluded"].([]any)
+	return enabled || excludeService || len(included) > 0 || len(excluded) > 0
+}
+
+func hasAnyPath(cfg map[string]any, paths ...[]string) bool {
+	return slices.ContainsFunc(paths, func(path []string) bool {
+		_, found := lookupPath(cfg, path)
+		return found
+	})
+}
+
+// containsMatch reports whether any string value in a configuration matches pattern.
+func containsMatch(value any, pattern *regexp.Regexp) bool {
+	switch v := value.(type) {
+	case string:
+		return pattern.MatchString(v)
+	case map[string]any:
+		for _, e := range v {
+			if containsMatch(e, pattern) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(v, func(e any) bool { return containsMatch(e, pattern) })
 	}
 	return false
 }

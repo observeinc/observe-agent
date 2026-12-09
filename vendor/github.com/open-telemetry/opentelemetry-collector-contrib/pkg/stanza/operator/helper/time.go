@@ -42,14 +42,16 @@ func NewTimeParser() TimeParser {
 
 // TimeParser is a helper that parses time onto an entry.
 type TimeParser struct {
+	DropFieldConfig   `mapstructure:",squash"`
 	ParseFrom         *entry.Field      `mapstructure:"parse_from"`
 	Layout            string            `mapstructure:"layout"`
 	LayoutType        string            `mapstructure:"layout_type"`
 	Location          string            `mapstructure:"location"`
 	TimeZoneLocations map[string]string `mapstructure:"time_zone_locations"` // optional: abbreviation → IANA location name
 
-	location    *time.Location
-	locationMap map[string]*time.Location // compiled from TimeZoneLocations at Validate() time
+	strptimeParser *timeutils.StrptimeParser
+	location       *time.Location
+	locationMap    map[string]*time.Location // compiled from TimeZoneLocations at Validate() time
 }
 
 // Unmarshal starting from default settings
@@ -75,9 +77,15 @@ func (t *TimeParser) Validate() error {
 		return errors.New("missing required parameter 'parse_from'")
 	}
 
+	if err := t.ValidateDropField(*t.ParseFrom); err != nil {
+		return err
+	}
+
 	if t.Layout == "" && t.LayoutType != "native" {
 		return errors.New("missing required configuration parameter `layout`")
 	}
+
+	timezoneDirective := "MST"
 
 	switch t.LayoutType {
 	case NativeKey: // ok
@@ -86,15 +94,12 @@ func (t *TimeParser) Validate() error {
 			return fmt.Errorf("invalid gotime layout: %w", err)
 		}
 	case StrptimeKey:
-		if err := timeutils.ValidateStrptime(t.Layout); err != nil {
+		parser, err := timeutils.NewStrptimeParser(t.Layout)
+		if err != nil {
 			return fmt.Errorf("invalid strptime layout: %w", err)
 		}
-		var err error
-		t.Layout, err = timeutils.StrptimeToGotime(t.Layout)
-		if err != nil {
-			return fmt.Errorf("parse strptime layout: %w", err)
-		}
-		t.LayoutType = GotimeKey
+		t.strptimeParser = parser
+		timezoneDirective = "%Z"
 	case EpochKey:
 		switch t.Layout {
 		case "s", "ms", "us", "ns", "s.ms", "s.us", "s.ns": // ok
@@ -111,12 +116,12 @@ func (t *TimeParser) Validate() error {
 		)
 	}
 
-	if t.LayoutType == GotimeKey { // also covers StrptimeKey because it was remapped above
+	if t.LayoutType == GotimeKey || t.LayoutType == StrptimeKey {
 		if err := t.setLocation(); err != nil {
 			return fmt.Errorf("invalid 'location': %w", err)
 		}
 
-		if len(t.TimeZoneLocations) > 0 && !strings.Contains(t.Layout, "MST") {
+		if len(t.TimeZoneLocations) > 0 && !strings.Contains(t.Layout, timezoneDirective) {
 			return fmt.Errorf("'time_zone_locations' requires the layout to contain a timezone abbreviation directive (%%Z for strptime / MST for gotime), but layout %q has none", t.Layout)
 		}
 	}
@@ -133,7 +138,7 @@ func (t *TimeParser) setLocation() error {
 			return fmt.Errorf("failed to load location %s: %w", t.Location, err)
 		}
 		t.location = loc
-	case strings.HasSuffix(t.Layout, "Z"):
+	case strings.HasSuffix(t.Layout, "Z") && (t.LayoutType != StrptimeKey || !strings.HasSuffix(t.Layout, "%Z")):
 		// If a timestamp ends with 'Z', it should be interpreted at Zulu (UTC) time
 		t.location = time.UTC
 	default:
@@ -203,6 +208,13 @@ func (t *TimeParser) Parse(entry *entry.Entry) error {
 		}
 		// timeutils.ParseGotime calls timeutils.SetTimestampYear before returning the timeValue
 		entry.Timestamp = timeValue
+	case StrptimeKey:
+		timeValue, err := t.strptimeParser.Parse(value, t.resolveLocation(value))
+		if err != nil {
+			return err
+		}
+		// Parse calls timeutils.SetTimestampYear before returning the timeValue
+		entry.Timestamp = timeValue
 	case EpochKey:
 		timeValue, err := t.parseEpochTime(value)
 		if err != nil {
@@ -213,6 +225,7 @@ func (t *TimeParser) Parse(entry *entry.Entry) error {
 		return fmt.Errorf("unsupported layout type: %s", t.LayoutType)
 	}
 
+	t.Drop(entry, *t.ParseFrom)
 	return nil
 }
 

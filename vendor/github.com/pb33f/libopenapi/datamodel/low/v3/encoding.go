@@ -1,4 +1,4 @@
-// Copyright 2022 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
 // SPDX-License-Identifier: MIT
 
 package v3
@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"hash/maphash"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
 
 // Encoding represents a low-level OpenAPI 3+ Encoding object
@@ -27,6 +27,8 @@ type Encoding struct {
 	RootNode      *yaml.Node
 	index         *index.SpecIndex
 	context       context.Context
+	nodeStore     low.NodeLines
+	reference     low.Reference
 	*low.Reference
 	low.NodeMap
 }
@@ -60,16 +62,14 @@ func (en *Encoding) GetKeyNode() *yaml.Node {
 func (en *Encoding) Hash() uint64 {
 	return low.WithHasher(func(h *maphash.Hash) uint64 {
 		if en.ContentType.Value != "" {
-			h.WriteString(en.ContentType.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "contentType", en.ContentType.Value)
 		}
 		for k, v := range orderedmap.SortAlpha(en.Headers.Value).FromOldest() {
 			h.WriteString(fmt.Sprintf("%s-%x", k.Value, v.Value.Hash()))
 			h.WriteByte(low.HASH_PIPE)
 		}
 		if en.Style.Value != "" {
-			h.WriteString(en.Style.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "style", en.Style.Value)
 		}
 		low.HashBool(h, en.Explode.Value)
 		h.WriteByte(low.HASH_PIPE)
@@ -85,8 +85,15 @@ func (en *Encoding) Build(ctx context.Context, keyNode, root *yaml.Node, idx *in
 	root = utils.NodeAlias(root)
 	en.RootNode = root
 	utils.CheckForMergeNodes(root)
-	en.Nodes = low.ExtractNodes(ctx, root)
-	en.Reference = new(low.Reference)
+	en.nodeStore = low.NodeLines{}
+	en.Nodes = &en.nodeStore
+	if len(root.Content) > 0 {
+		en.NodeMap.ExtractNodes(root, false)
+	} else {
+		en.AddNode(root.Line, root)
+	}
+	en.reference = low.Reference{}
+	en.Reference = &en.reference
 	en.index = idx
 	en.context = ctx
 

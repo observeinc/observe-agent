@@ -1,4 +1,4 @@
-// Copyright 2022 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
 // SPDX-License-Identifier: MIT
 
 package low
@@ -9,11 +9,58 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
+
+type buildModelField struct {
+	lookupKey string
+	index     int
+	kind      reflect.Kind
+}
+
+var buildModelFieldCache sync.Map
+
+func buildModelFields(modelType reflect.Type) []buildModelField {
+	if cached, ok := buildModelFieldCache.Load(modelType); ok {
+		return cached.([]buildModelField)
+	}
+
+	fields := make([]buildModelField, 0, modelType.NumField())
+	for i := 0; i < modelType.NumField(); i++ {
+		structField := modelType.Field(i)
+		if !structField.IsExported() || structField.Anonymous {
+			continue
+		}
+		if structField.Name == "Extensions" || structField.Name == "PathItems" {
+			continue
+		}
+		fields = append(fields, buildModelField{
+			lookupKey: strings.ToLower(structField.Name),
+			index:     i,
+			kind:      structField.Type.Kind(),
+		})
+	}
+
+	actual, _ := buildModelFieldCache.LoadOrStore(modelType, fields)
+	return actual.([]buildModelField)
+}
+
+// lowerIfNeeded returns the input unchanged when it contains no uppercase ASCII and no
+// multibyte runes (the overwhelmingly common case for OpenAPI keys), avoiding the
+// per-key allocation of strings.ToLower on the BuildModel hot path.
+func lowerIfNeeded(s string) string {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= utf8.RuneSelf || ('A' <= c && c <= 'Z') {
+			return strings.ToLower(s)
+		}
+	}
+	return s
+}
 
 // BuildModel accepts a yaml.Node pointer and a model, which can be any struct. Using reflection, the model is
 // analyzed and the names of all the properties are extracted from the model and subsequently looked up from within
@@ -37,54 +84,60 @@ func BuildModel(node *yaml.Node, model interface{}) error {
 	content := node.Content
 	keyMap := make(map[string]int, len(content)/2)
 	for j := 0; j < len(content)-1; j += 2 {
-		k := strings.ToLower(utils.NodeAlias(content[j]).Value)
+		k := lowerIfNeeded(utils.NodeAlias(content[j]).Value)
 		if _, exists := keyMap[k]; !exists {
 			keyMap[k] = j
 		}
 	}
 
 	v := reflect.ValueOf(model).Elem()
-	num := v.NumField()
-	for i := 0; i < num; i++ {
-
-		structField := v.Type().Field(i)
-		fName := structField.Name
-
-		// Skip unexported fields and embedded structs — they are not YAML-mappable
-		// and can cause reflect.Kind mismatches (e.g., interface fields).
-		if !structField.IsExported() || structField.Anonymous {
-			continue
-		}
-
-		if fName == "Extensions" {
-			continue // internal construct
-		}
-
-		if fName == "PathItems" {
-			continue // internal construct
-		}
-
-		idx, ok := keyMap[strings.ToLower(fName)]
+	for _, modelField := range buildModelFields(v.Type()) {
+		idx, ok := keyMap[modelField.lookupKey]
 		if !ok {
 			continue
 		}
 		kn := utils.NodeAlias(content[idx])
 		vn := utils.NodeAlias(content[idx+1])
 
-		field := v.FieldByName(fName)
-		kind := field.Kind()
-		switch kind {
+		field := v.Field(modelField.index)
+		switch modelField.kind {
 		case reflect.Struct, reflect.Slice, reflect.Map, reflect.Pointer:
 			vn = utils.NodeAlias(vn)
 			SetField(&field, vn, kn)
 		default:
-			return fmt.Errorf("unable to parse unsupported type: %v", kind)
+			return fmt.Errorf("unable to parse unsupported type: %v", modelField.kind)
 		}
 
 	}
 
 	return nil
 }
+
+// setField*Type are the field types SetField switches on, computed once rather than on every call.
+var (
+	setFieldMapStringNodeReferenceYAMLNodeType                         = reflect.TypeFor[*orderedmap.Map[string, NodeReference[*yaml.Node]]]()
+	setFieldMapStringNodeReferenceStringType                           = reflect.TypeFor[*orderedmap.Map[string, NodeReference[string]]]()
+	setFieldNodeReferenceYAMLNodeType                                  = reflect.TypeFor[NodeReference[*yaml.Node]]()
+	setFieldSliceOfNodeReferenceYAMLNodeType                           = reflect.TypeFor[[]NodeReference[*yaml.Node]]()
+	setFieldNodeReferenceStringType                                    = reflect.TypeFor[NodeReference[string]]()
+	setFieldValueReferenceStringType                                   = reflect.TypeFor[ValueReference[string]]()
+	setFieldNodeReferenceBoolType                                      = reflect.TypeFor[NodeReference[bool]]()
+	setFieldNodeReferenceIntType                                       = reflect.TypeFor[NodeReference[int]]()
+	setFieldNodeReferenceInt64Type                                     = reflect.TypeFor[NodeReference[int64]]()
+	setFieldNodeReferenceFloat32Type                                   = reflect.TypeFor[NodeReference[float32]]()
+	setFieldNodeReferenceFloat64Type                                   = reflect.TypeFor[NodeReference[float64]]()
+	setFieldSliceOfNodeReferenceStringType                             = reflect.TypeFor[[]NodeReference[string]]()
+	setFieldSliceOfNodeReferenceFloat32Type                            = reflect.TypeFor[[]NodeReference[float32]]()
+	setFieldSliceOfNodeReferenceFloat64Type                            = reflect.TypeFor[[]NodeReference[float64]]()
+	setFieldSliceOfNodeReferenceIntType                                = reflect.TypeFor[[]NodeReference[int]]()
+	setFieldSliceOfNodeReferenceInt64Type                              = reflect.TypeFor[[]NodeReference[int64]]()
+	setFieldSliceOfNodeReferenceBoolType                               = reflect.TypeFor[[]NodeReference[bool]]()
+	setFieldMapKeyReferenceStringValueReferenceStringType              = reflect.TypeFor[*orderedmap.Map[KeyReference[string], ValueReference[string]]]()
+	setFieldKeyReferenceMapKeyReferenceStringValueReferenceStringType  = reflect.TypeFor[KeyReference[*orderedmap.Map[KeyReference[string], ValueReference[string]]]]()
+	setFieldNodeReferenceMapKeyReferenceStringValueReferenceStringType = reflect.TypeFor[NodeReference[*orderedmap.Map[KeyReference[string], ValueReference[string]]]]()
+	setFieldNodeReferenceSliceValueReferenceStringType                 = reflect.TypeFor[NodeReference[[]ValueReference[string]]]()
+	setFieldNodeReferenceSliceValueReferenceYAMLNodeType               = reflect.TypeFor[NodeReference[[]ValueReference[*yaml.Node]]]()
+)
 
 // SetField accepts a field reflection value, a yaml.Node valueNode and a yaml.Node keyNode. Using reflection, the
 // function will attempt to set the value of the field based on the key and value nodes. This method is only useful
@@ -96,7 +149,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 
 	switch field.Type() {
 
-	case reflect.TypeOf(orderedmap.New[string, NodeReference[*yaml.Node]]()):
+	case setFieldMapStringNodeReferenceYAMLNodeType:
 
 		if utils.IsNodeMap(valueNode) {
 			if field.CanSet() {
@@ -117,7 +170,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(orderedmap.New[string, NodeReference[string]]()):
+	case setFieldMapStringNodeReferenceStringType:
 
 		if utils.IsNodeMap(valueNode) {
 			if field.CanSet() {
@@ -138,18 +191,18 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[*yaml.Node]{}):
+	case setFieldNodeReferenceYAMLNodeType:
 
 		if field.CanSet() {
 			or := NodeReference[*yaml.Node]{Value: valueNode, ValueNode: valueNode, KeyNode: keyNode}
 			field.Set(reflect.ValueOf(or))
 		}
 
-	case reflect.TypeOf([]NodeReference[*yaml.Node]{}):
+	case setFieldSliceOfNodeReferenceYAMLNodeType:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[*yaml.Node]
+				items := make([]NodeReference[*yaml.Node], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					items = append(items, NodeReference[*yaml.Node]{
 						Value:     sliceItem,
@@ -161,7 +214,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[string]{}):
+	case setFieldNodeReferenceStringType:
 
 		if field.CanSet() {
 			nr := NodeReference[string]{
@@ -172,7 +225,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			field.Set(reflect.ValueOf(nr))
 		}
 
-	case reflect.TypeOf(ValueReference[string]{}):
+	case setFieldValueReferenceStringType:
 
 		if field.CanSet() {
 			nr := ValueReference[string]{
@@ -182,7 +235,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			field.Set(reflect.ValueOf(nr))
 		}
 
-	case reflect.TypeOf(NodeReference[bool]{}):
+	case setFieldNodeReferenceBoolType:
 
 		if utils.IsNodeBoolValue(valueNode) {
 			if field.CanSet() {
@@ -196,7 +249,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[int]{}):
+	case setFieldNodeReferenceIntType:
 
 		if utils.IsNodeIntValue(valueNode) {
 			if field.CanSet() {
@@ -210,7 +263,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[int64]{}):
+	case setFieldNodeReferenceInt64Type:
 
 		if utils.IsNodeIntValue(valueNode) || utils.IsNodeFloatValue(valueNode) {
 			if field.CanSet() {
@@ -224,7 +277,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[float32]{}):
+	case setFieldNodeReferenceFloat32Type:
 
 		if utils.IsNodeNumberValue(valueNode) {
 			if field.CanSet() {
@@ -238,7 +291,7 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[float64]{}):
+	case setFieldNodeReferenceFloat64Type:
 
 		if utils.IsNodeNumberValue(valueNode) {
 			if field.CanSet() {
@@ -252,11 +305,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf([]NodeReference[string]{}):
+	case setFieldSliceOfNodeReferenceStringType:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[string]
+				items := make([]NodeReference[string], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					items = append(items, NodeReference[string]{
 						Value:     sliceItem.Value,
@@ -268,11 +321,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf([]NodeReference[float32]{}):
+	case setFieldSliceOfNodeReferenceFloat32Type:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[float32]
+				items := make([]NodeReference[float32], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					fv, _ := strconv.ParseFloat(sliceItem.Value, 32)
 					items = append(items, NodeReference[float32]{
@@ -285,11 +338,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf([]NodeReference[float64]{}):
+	case setFieldSliceOfNodeReferenceFloat64Type:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[float64]
+				items := make([]NodeReference[float64], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					fv, _ := strconv.ParseFloat(sliceItem.Value, 64)
 					items = append(items, NodeReference[float64]{Value: fv, ValueNode: sliceItem})
@@ -298,11 +351,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf([]NodeReference[int]{}):
+	case setFieldSliceOfNodeReferenceIntType:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[int]
+				items := make([]NodeReference[int], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					iv, _ := strconv.Atoi(sliceItem.Value)
 					items = append(items, NodeReference[int]{
@@ -315,11 +368,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf([]NodeReference[int64]{}):
+	case setFieldSliceOfNodeReferenceInt64Type:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[int64]
+				items := make([]NodeReference[int64], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					iv, _ := strconv.ParseInt(sliceItem.Value, 10, 64)
 					items = append(items, NodeReference[int64]{
@@ -332,11 +385,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf([]NodeReference[bool]{}):
+	case setFieldSliceOfNodeReferenceBoolType:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []NodeReference[bool]
+				items := make([]NodeReference[bool], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					bv, _ := strconv.ParseBool(sliceItem.Value)
 					items = append(items, NodeReference[bool]{
@@ -350,17 +403,14 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 		}
 
 	// helper for unpacking string maps.
-	case reflect.TypeOf(orderedmap.New[KeyReference[string], ValueReference[string]]()):
+	case setFieldMapKeyReferenceStringValueReferenceStringType:
 
 		if utils.IsNodeMap(valueNode) {
 			if field.CanSet() {
 				items := orderedmap.New[KeyReference[string], ValueReference[string]]()
-				var cf *yaml.Node
-				for i, sliceItem := range valueNode.Content {
-					if i%2 == 0 {
-						cf = sliceItem
-						continue
-					}
+				for i := 0; i < len(valueNode.Content)-1; i += 2 {
+					cf := valueNode.Content[i]
+					sliceItem := valueNode.Content[i+1]
 					items.Set(KeyReference[string]{
 						Value:   cf.Value,
 						KeyNode: cf,
@@ -373,17 +423,14 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(KeyReference[*orderedmap.Map[KeyReference[string], ValueReference[string]]]{}):
+	case setFieldKeyReferenceMapKeyReferenceStringValueReferenceStringType:
 
 		if utils.IsNodeMap(valueNode) {
 			if field.CanSet() {
 				items := orderedmap.New[KeyReference[string], ValueReference[string]]()
-				var cf *yaml.Node
-				for i, sliceItem := range valueNode.Content {
-					if i%2 == 0 {
-						cf = sliceItem
-						continue
-					}
+				for i := 0; i < len(valueNode.Content)-1; i += 2 {
+					cf := valueNode.Content[i]
+					sliceItem := valueNode.Content[i+1]
 					items.Set(KeyReference[string]{
 						Value:   cf.Value,
 						KeyNode: cf,
@@ -399,16 +446,13 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 				field.Set(reflect.ValueOf(ref))
 			}
 		}
-	case reflect.TypeOf(NodeReference[*orderedmap.Map[KeyReference[string], ValueReference[string]]]{}):
+	case setFieldNodeReferenceMapKeyReferenceStringValueReferenceStringType:
 		if utils.IsNodeMap(valueNode) {
 			if field.CanSet() {
 				items := orderedmap.New[KeyReference[string], ValueReference[string]]()
-				var cf *yaml.Node
-				for i, sliceItem := range valueNode.Content {
-					if i%2 == 0 {
-						cf = sliceItem
-						continue
-					}
+				for i := 0; i < len(valueNode.Content)-1; i += 2 {
+					cf := valueNode.Content[i]
+					sliceItem := valueNode.Content[i+1]
 					items.Set(KeyReference[string]{
 						Value:   cf.Value,
 						KeyNode: cf,
@@ -425,11 +469,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 				field.Set(reflect.ValueOf(ref))
 			}
 		}
-	case reflect.TypeOf(NodeReference[[]ValueReference[string]]{}):
+	case setFieldNodeReferenceSliceValueReferenceStringType:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []ValueReference[string]
+				items := make([]ValueReference[string], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					items = append(items, ValueReference[string]{
 						Value:     sliceItem.Value,
@@ -445,11 +489,11 @@ func SetField(field *reflect.Value, valueNode *yaml.Node, keyNode *yaml.Node) {
 			}
 		}
 
-	case reflect.TypeOf(NodeReference[[]ValueReference[*yaml.Node]]{}):
+	case setFieldNodeReferenceSliceValueReferenceYAMLNodeType:
 
 		if utils.IsNodeArray(valueNode) {
 			if field.CanSet() {
-				var items []ValueReference[*yaml.Node]
+				items := make([]ValueReference[*yaml.Node], 0, len(valueNode.Content))
 				for _, sliceItem := range valueNode.Content {
 					items = append(items, ValueReference[*yaml.Node]{
 						Value:     sliceItem,

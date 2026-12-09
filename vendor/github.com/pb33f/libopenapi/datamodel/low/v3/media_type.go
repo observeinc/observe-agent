@@ -1,4 +1,4 @@
-// Copyright 2022 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
 // SPDX-License-Identifier: MIT
 
 package v3
@@ -8,12 +8,12 @@ import (
 	"hash/maphash"
 	"slices"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/datamodel/low/base"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
 
 // MediaType represents a low-level OpenAPI MediaType object.
@@ -32,6 +32,8 @@ type MediaType struct {
 	RootNode     *yaml.Node
 	index        *index.SpecIndex
 	context      context.Context
+	nodeStore    low.NodeLines
+	reference    low.Reference
 	*low.Reference
 	low.NodeMap
 }
@@ -87,8 +89,15 @@ func (mt *MediaType) Build(ctx context.Context, keyNode, root *yaml.Node, idx *i
 	root = utils.NodeAlias(root)
 	mt.RootNode = root
 	utils.CheckForMergeNodes(root)
-	mt.Reference = new(low.Reference)
-	mt.Nodes = low.ExtractNodes(ctx, root)
+	mt.reference = low.Reference{}
+	mt.Reference = &mt.reference
+	mt.nodeStore = low.NodeLines{}
+	mt.Nodes = &mt.nodeStore
+	if len(root.Content) > 0 {
+		mt.NodeMap.ExtractNodes(root, false)
+	} else {
+		mt.AddNode(root.Line, root)
+	}
 	mt.Extensions = low.ExtractExtensions(root)
 	mt.index = idx
 	mt.context = ctx
@@ -100,11 +109,7 @@ func (mt *MediaType) Build(ctx context.Context, keyNode, root *yaml.Node, idx *i
 	if expNode != nil {
 		mt.Example = low.NodeReference[*yaml.Node]{Value: expNode, KeyNode: expLabel, ValueNode: expNode}
 		mt.Nodes.Store(expLabel.Line, expLabel)
-		m := low.ExtractNodesRecursive(ctx, expNode)
-		m.Range(func(key, value any) bool {
-			mt.Nodes.Store(key, value)
-			return true
-		})
+		low.MergeRecursiveNodesIfLineAbsent(mt.Nodes, expNode)
 	}
 
 	// handle schema
@@ -188,29 +193,17 @@ func (mt *MediaType) Build(ctx context.Context, keyNode, root *yaml.Node, idx *i
 func (mt *MediaType) Hash() uint64 {
 	return low.WithHasher(func(h *maphash.Hash) uint64 {
 		if mt.Schema.Value != nil {
-			h.WriteString(low.GenerateHashString(mt.Schema.Value))
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "schema", low.GenerateHashString(mt.Schema.Value))
 		}
 		if mt.ItemSchema.Value != nil {
-			h.WriteString(low.GenerateHashString(mt.ItemSchema.Value))
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "itemSchema", low.GenerateHashString(mt.ItemSchema.Value))
 		}
 		if mt.Example.Value != nil && !mt.Example.Value.IsZero() {
-			h.WriteString(low.GenerateHashString(mt.Example.Value))
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "example", low.GenerateHashString(mt.Example.Value))
 		}
-		for v := range orderedmap.SortAlpha(mt.Examples.Value).ValuesFromOldest() {
-			h.WriteString(low.GenerateHashString(v.Value))
-			h.WriteByte(low.HASH_PIPE)
-		}
-		for v := range orderedmap.SortAlpha(mt.Encoding.Value).ValuesFromOldest() {
-			h.WriteString(low.GenerateHashString(v.Value))
-			h.WriteByte(low.HASH_PIPE)
-		}
-		for v := range orderedmap.SortAlpha(mt.ItemEncoding.Value).ValuesFromOldest() {
-			h.WriteString(low.GenerateHashString(v.Value))
-			h.WriteByte(low.HASH_PIPE)
-		}
+		low.HashMap(h, "examples", mt.Examples.Value)
+		low.HashMap(h, "encoding", mt.Encoding.Value)
+		low.HashMap(h, "itemEncoding", mt.ItemEncoding.Value)
 		for _, ext := range low.HashExtensions(mt.Extensions) {
 			h.WriteString(ext)
 			h.WriteByte(low.HASH_PIPE)

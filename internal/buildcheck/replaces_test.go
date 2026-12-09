@@ -105,14 +105,18 @@ func workspaceReplaces(t *testing.T, root string) []sourcedReplace {
 	trackInputs(t, root, inputs...)
 
 	var replaces []sourcedReplace
+	parsedCount := 0
 	for file, parsed := range files {
+		parsedCount += len(parsed.Replace)
 		for _, r := range parsed.Replace {
 			if !workspaceModules[r.Old.Path] {
 				replaces = append(replaces, sourcedReplace{replaceDirective: r, file: file})
 			}
 		}
 	}
-	require.NotEmpty(t, replaces, "found no replace directives; the parser is likely broken")
+	// The workspace modules replace each other in their go.mod files, so finding none means the
+	// parser is broken. Having no other replaces to check is fine.
+	require.NotZero(t, parsedCount, "found no replace directives; the parser is likely broken")
 	sort.Slice(replaces, func(i, j int) bool {
 		if replaces[i].file != replaces[j].file {
 			return replaces[i].file < replaces[j].file

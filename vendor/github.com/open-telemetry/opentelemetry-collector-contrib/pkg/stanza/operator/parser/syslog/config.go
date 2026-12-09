@@ -21,6 +21,7 @@ const (
 
 	RFC3164 = "rfc3164"
 	RFC5424 = "rfc5424"
+	None    = "none"
 
 	NULTrailer = "NUL"
 	LFTrailer  = "LF"
@@ -54,13 +55,19 @@ type BaseConfig struct {
 	Location                     string  `mapstructure:"location,omitempty"`
 	EnableOctetCounting          bool    `mapstructure:"enable_octet_counting,omitempty"`
 	AllowSkipPriHeader           bool    `mapstructure:"allow_skip_pri_header,omitempty"`
+	AllowRFC3339Timestamp        bool    `mapstructure:"allow_rfc3339_timestamp,omitempty"`
+	AllowSecondFractions         bool    `mapstructure:"allow_second_fractions,omitempty"`
 	NonTransparentFramingTrailer *string `mapstructure:"non_transparent_framing_trailer,omitempty"`
 	MaxOctets                    int     `mapstructure:"max_octets,omitempty"`
 }
 
 // Build will build a JSON parser operator.
 func (c Config) Build(set component.TelemetrySettings) (operator.Operator, error) {
-	if c.TimeParser == nil {
+	proto := strings.ToLower(c.Protocol)
+
+	// For RFC protocols, set up the default time parser if not provided.
+	// For 'none' protocol, skip automatic time parser setup since timestamp may not exist.
+	if c.TimeParser == nil && proto != None {
 		parseFromField := entry.NewAttributeField("timestamp")
 		c.TimeParser = &helper.TimeParser{
 			ParseFrom:  &parseFromField,
@@ -73,21 +80,25 @@ func (c Config) Build(set component.TelemetrySettings) (operator.Operator, error
 		return nil, err
 	}
 
-	proto := strings.ToLower(c.Protocol)
-
 	switch {
 	case proto == "":
 		return nil, errors.New("missing field 'protocol'")
-	case proto != RFC5424 && (c.NonTransparentFramingTrailer != nil || c.EnableOctetCounting):
-		return nil, errors.New("octet_counting and non_transparent_framing are only compatible with protocol rfc5424")
-	case proto == RFC5424 && (c.NonTransparentFramingTrailer != nil && c.EnableOctetCounting):
+	case proto != RFC5424 && proto != RFC3164 && proto != None:
+		return nil, fmt.Errorf("unsupported protocol version: %s", proto)
+	case c.NonTransparentFramingTrailer != nil && c.EnableOctetCounting:
 		return nil, errors.New("only one of octet_counting or non_transparent_framing can be enabled")
-	case proto == RFC5424 && c.NonTransparentFramingTrailer != nil:
+	case proto == None && c.NonTransparentFramingTrailer != nil:
+		return nil, errors.New("non_transparent_framing is not compatible with protocol none")
+	case proto != RFC5424 && c.NonTransparentFramingTrailer != nil:
+		return nil, errors.New("non_transparent_framing is only compatible with protocol rfc5424")
+	case proto != RFC3164 && c.AllowRFC3339Timestamp:
+		return nil, errors.New("allow_rfc3339_timestamp is only compatible with protocol rfc3164")
+	case proto != RFC3164 && c.AllowSecondFractions:
+		return nil, errors.New("allow_second_fractions is only compatible with protocol rfc3164")
+	case c.NonTransparentFramingTrailer != nil:
 		if *c.NonTransparentFramingTrailer != NULTrailer && *c.NonTransparentFramingTrailer != LFTrailer {
 			return nil, fmt.Errorf("invalid non_transparent_framing_trailer '%s'. Must be either 'LF' or 'NUL'", *c.NonTransparentFramingTrailer)
 		}
-	case proto != RFC5424 && proto != RFC3164:
-		return nil, fmt.Errorf("unsupported protocol version: %s", proto)
 	}
 
 	if c.Location == "" {
@@ -105,6 +116,8 @@ func (c Config) Build(set component.TelemetrySettings) (operator.Operator, error
 		location:                     location,
 		enableOctetCounting:          c.EnableOctetCounting,
 		allowSkipPriHeader:           c.AllowSkipPriHeader,
+		allowRFC3339Timestamp:        c.AllowRFC3339Timestamp,
+		allowSecondFractions:         c.AllowSecondFractions,
 		nonTransparentFramingTrailer: c.NonTransparentFramingTrailer,
 		maxOctets:                    c.MaxOctets,
 	}, nil

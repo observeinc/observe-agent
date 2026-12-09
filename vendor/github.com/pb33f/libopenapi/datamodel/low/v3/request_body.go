@@ -1,4 +1,4 @@
-// Copyright 2022 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
 // SPDX-License-Identifier: MIT
 
 package v3
@@ -7,11 +7,11 @@ import (
 	"context"
 	"hash/maphash"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
 
 // RequestBody represents a low-level OpenAPI 3+ RequestBody object.
@@ -25,6 +25,8 @@ type RequestBody struct {
 	RootNode    *yaml.Node
 	index       *index.SpecIndex
 	context     context.Context
+	nodeStore   low.NodeLines
+	reference   low.Reference
 	*low.Reference
 	low.NodeMap
 }
@@ -67,14 +69,21 @@ func (rb *RequestBody) FindContent(cType string) *low.ValueReference[*MediaType]
 // Build will extract extensions and MediaType objects from the node.
 func (rb *RequestBody) Build(ctx context.Context, keyNode, root *yaml.Node, idx *index.SpecIndex) error {
 	rb.KeyNode = keyNode
-	rb.Reference = new(low.Reference)
+	rb.reference = low.Reference{}
+	rb.Reference = &rb.reference
 	if ok, _, ref := utils.IsNodeRefValue(root); ok {
 		rb.SetReference(ref, root)
 	}
 	root = utils.NodeAlias(root)
 	rb.RootNode = root
 	utils.CheckForMergeNodes(root)
-	rb.Nodes = low.ExtractNodes(ctx, root)
+	rb.nodeStore = low.NodeLines{}
+	rb.Nodes = &rb.nodeStore
+	if len(root.Content) > 0 {
+		rb.NodeMap.ExtractNodes(root, false)
+	} else {
+		rb.AddNode(root.Line, root)
+	}
 	rb.Extensions = low.ExtractExtensions(root)
 	rb.index = idx
 	rb.context = ctx
@@ -104,17 +113,14 @@ func (rb *RequestBody) Build(ctx context.Context, keyNode, root *yaml.Node, idx 
 func (rb *RequestBody) Hash() uint64 {
 	return low.WithHasher(func(h *maphash.Hash) uint64 {
 		if rb.Description.Value != "" {
-			h.WriteString(rb.Description.Value)
-			h.WriteByte(low.HASH_PIPE)
+			low.HashString(h, "description", rb.Description.Value)
 		}
 		if !rb.Required.IsEmpty() {
+			low.HashLabel(h, "required")
 			low.HashBool(h, rb.Required.Value)
 			h.WriteByte(low.HASH_PIPE)
 		}
-		for v := range orderedmap.SortAlpha(rb.Content.Value).ValuesFromOldest() {
-			h.WriteString(low.GenerateHashString(v.Value))
-			h.WriteByte(low.HASH_PIPE)
-		}
+		low.HashMap(h, "content", rb.Content.Value)
 		for _, ext := range low.HashExtensions(rb.Extensions) {
 			h.WriteString(ext)
 			h.WriteByte(low.HASH_PIPE)

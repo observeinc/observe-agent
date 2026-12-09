@@ -1,4 +1,4 @@
-// Copyright 2022 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2022-2026 Princess B33f Heavy Industries / Dave Shanley
 // SPDX-License-Identifier: MIT
 
 package base
@@ -10,9 +10,9 @@ import (
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
-	"go.yaml.in/yaml/v4"
 )
 
 // Info represents a low-level Info object as defined by both OpenAPI 2 and OpenAPI 3.
@@ -35,6 +35,8 @@ type Info struct {
 	RootNode       *yaml.Node
 	index          *index.SpecIndex
 	context        context.Context
+	nodeStore      low.NodeLines
+	reference      low.Reference
 	*low.Reference
 	low.NodeMap
 }
@@ -62,14 +64,26 @@ func (i *Info) GetExtensions() *orderedmap.Map[low.KeyReference[string], low.Val
 // Build will extract out the Contact and Info objects from the supplied root node.
 func (i *Info) Build(ctx context.Context, keyNode, root *yaml.Node, idx *index.SpecIndex) error {
 	i.KeyNode = keyNode
+	i.reference = low.Reference{}
+	i.Reference = &i.reference
+	i.nodeStore = low.NodeLines{}
+	i.Nodes = &i.nodeStore
+	i.index = idx
+	i.context = ctx
+	if root == nil {
+		i.RootNode = nil
+		i.Extensions = nil
+		return nil
+	}
 	root = utils.NodeAlias(root)
 	i.RootNode = root
 	utils.CheckForMergeNodes(root)
-	i.Reference = new(low.Reference)
-	i.Nodes = low.ExtractNodes(ctx, root)
+	if len(root.Content) > 0 {
+		i.NodeMap.ExtractNodes(root, false)
+	} else {
+		i.AddNode(root.Line, root)
+	}
 	i.Extensions = low.ExtractExtensions(root)
-	i.index = idx
-	i.context = ctx
 
 	// extract contact
 	contact, _ := low.ExtractObject[*Contact](ctx, ContactLabel, root, idx)
