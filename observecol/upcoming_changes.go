@@ -53,10 +53,57 @@ type matchCondition struct {
 	Equals      any      `yaml:"equals"`
 	Absent      bool     `yaml:"absent"`
 	NotContains any      `yaml:"not_contains"`
+	OneOf       []any    `yaml:"one_of"`
 }
 
 // upcomingChangeChecks are matches upcoming_changes.yaml can't express as conditions.
-var upcomingChangeChecks = map[string]func(cfg map[string]any) bool{}
+var upcomingChangeChecks = map[string]func(cfg map[string]any) bool{
+	"prometheus_resource_to_telemetry": hasPrometheusResourceToTelemetry,
+	"server_tls_ca_file":               hasServerTLSCAWithoutClientCA,
+}
+
+// hasPrometheusResourceToTelemetry reports whether a prometheus exporter sets a non-empty
+// resource_to_telemetry_conversion block (matching resourcetotelemetry.Settings.IsEmpty), which
+// fails validation once exporter.prometheus.DisableResourceToTelemetryConversion is enabled.
+func hasPrometheusResourceToTelemetry(cfg map[string]any) bool {
+	raw, ok := cfg["resource_to_telemetry_conversion"]
+	if !ok {
+		return false
+	}
+	r2t, _ := raw.(map[string]any)
+	enabled, _ := r2t["enabled"].(bool)
+	excludeSvc, _ := r2t["exclude_service_attributes"].(bool)
+	included, _ := r2t["included"].([]any)
+	excluded, _ := r2t["excluded"].([]any)
+	return enabled || excludeSvc || len(included) > 0 || len(excluded) > 0
+}
+
+// hasServerTLSCAWithoutClientCA reports whether a server component's TLS config sets ca_file or
+// ca_pem without client_ca_file, which configtls rejects once pkg.configtls.ValidateServerCAFile
+// is enabled by default.
+func hasServerTLSCAWithoutClientCA(cfg map[string]any) bool {
+	for _, path := range [][]string{
+		{"tls"},
+		{"tcp", "tls"},
+		{"http", "tls"},
+		{"grpc", "tls"},
+		{"protocols", "http", "tls"},
+		{"protocols", "grpc", "tls"},
+	} {
+		raw, ok := lookupPath(cfg, path)
+		if !ok {
+			continue
+		}
+		tlsCfg, _ := raw.(map[string]any)
+		caFile, _ := tlsCfg["ca_file"].(string)
+		caPem, _ := tlsCfg["ca_pem"].(string)
+		clientCAFile, _ := tlsCfg["client_ca_file"].(string)
+		if (caFile != "" || caPem != "") && clientCAFile == "" {
+			return true
+		}
+	}
+	return false
+}
 
 var (
 	upcomingChangeKinds = []string{"receiver", "processor", "exporter", "connector", "extension"}
@@ -116,13 +163,13 @@ func (r upcomingChangeRule) validate() error {
 	}
 	for _, c := range r.Match.All {
 		operators := 0
-		for _, set := range []bool{c.Equals != nil, c.Absent, c.NotContains != nil} {
+		for _, set := range []bool{c.Equals != nil, c.Absent, c.NotContains != nil, len(c.OneOf) > 0} {
 			if set {
 				operators++
 			}
 		}
 		if len(c.Path) == 0 || operators != 1 {
-			return fmt.Errorf("each condition needs a path and exactly one of equals, absent or not_contains")
+			return fmt.Errorf("each condition needs a path and exactly one of equals, absent, not_contains or one_of")
 		}
 	}
 	return nil
@@ -147,6 +194,8 @@ func (c matchCondition) holds(cfg map[string]any) bool {
 		return !found || value == nil || value == ""
 	case c.Equals != nil:
 		return found && reflect.DeepEqual(value, c.Equals)
+	case len(c.OneOf) > 0:
+		return found && slices.ContainsFunc(c.OneOf, func(v any) bool { return reflect.DeepEqual(v, value) })
 	default:
 		list, _ := value.([]any)
 		return !slices.ContainsFunc(list, func(v any) bool { return reflect.DeepEqual(v, c.NotContains) })
