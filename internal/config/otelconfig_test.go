@@ -345,6 +345,12 @@ service:
 		assert.ErrorContains(t, err, `receiver "file_log" storage references extension "file_storage", which is not defined`)
 		assert.ErrorContains(t, err, `exporter "otlp_http/observe" sending_queue.storage references extension "file_storage", which is not defined`)
 	})
+
+	t.Run("validate skips components that no pipeline uses", func(t *testing.T) {
+		cfg := load(t)
+		cfg.raw["receivers"].(map[string]any)["file_log/unused"] = map[string]any{"storage": "file_storage/missing"}
+		assert.NoError(t, cfg.Validate())
+	})
 }
 
 func TestOtelConfigConfmapRoundTrip(t *testing.T) {

@@ -300,7 +300,8 @@ func (c *OtelConfig) RenameComponent(kind ComponentKind, from, to ComponentID) e
 // Validate checks that every service reference is a component ID of a defined component, and that
 // every pipeline has at least one receiver and one exporter. It also checks that each extension a
 // component config references (see componentExtensionRefPaths) is defined and listed in
-// service.extensions; extension references under other keys are not checked.
+// service.extensions. Like the collector, it skips components that no pipeline references, and it
+// does not check extension references under other keys.
 func (c *OtelConfig) Validate() error {
 	var errs []error
 	for _, name := range c.Pipelines() {
@@ -333,6 +334,9 @@ func (c *OtelConfig) Validate() error {
 	}
 	enabled := refList(c.service()["extensions"])
 	for _, ref := range c.componentExtensionRefs() {
+		if !slices.Contains(c.references(ref.kind), ref.id) {
+			continue
+		}
 		switch {
 		case !c.isDefined(Extensions, ref.extension):
 			errs = append(errs, fmt.Errorf("%s %q %s references extension %q, which is not defined", ref.kind.singular(), ref.id, strings.Join(ref.path, "."), ref.extension))
