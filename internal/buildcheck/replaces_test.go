@@ -105,14 +105,16 @@ func workspaceReplaces(t *testing.T, root string) []sourcedReplace {
 	trackInputs(t, root, inputs...)
 
 	var replaces []sourcedReplace
+	totalReplaces := 0
 	for file, parsed := range files {
+		totalReplaces += len(parsed.Replace)
 		for _, r := range parsed.Replace {
 			if !workspaceModules[r.Old.Path] {
 				replaces = append(replaces, sourcedReplace{replaceDirective: r, file: file})
 			}
 		}
 	}
-	require.NotEmpty(t, replaces, "found no replace directives; the parser is likely broken")
+	require.Positive(t, totalReplaces, "found no replace directives; the parser is likely broken")
 	sort.Slice(replaces, func(i, j int) bool {
 		if replaces[i].file != replaces[j].file {
 			return replaces[i].file < replaces[j].file
