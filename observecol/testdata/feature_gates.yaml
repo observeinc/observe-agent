@@ -290,6 +290,16 @@
   stage: Alpha
   default: disabled
   from_version: v0.165.0
+- id: receiver.apache.disableOldFormatMetrics
+  stage: Alpha
+  default: disabled
+  from_version: v0.159.0
+  agent_sets: enabled
+- id: receiver.apache.enableNewFormatMetrics
+  stage: Alpha
+  default: disabled
+  from_version: v0.159.0
+  agent_sets: enabled
 - id: receiver.awsecscontainermetrics.DontEmitV0ContainerConventions
   stage: Alpha
   default: disabled
