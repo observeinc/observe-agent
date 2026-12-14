@@ -265,3 +265,30 @@ changes:
         - {tls: {ca_file: /etc/ssl/ca.crt, client_ca_file: /etc/ssl/client-ca.crt}}
         - {tls: {cert_file: /etc/ssl/srv.crt, key_file: /etc/ssl/srv.key}}
         - {}
+
+  - id: filter-legacy-match-config
+    kind: processor
+    types: [filter]
+    upstream: v0.167.0
+    remove_in: v2.21.0
+    match:
+      check: filter_legacy_match
+    message: >-
+      Upcoming change in Observe Agent v2.21.0: the filter processor removes the legacy spans,
+      metrics.include, metrics.exclude, metrics.regexp, logs.include and logs.exclude match
+      options, so configurations that still set them will fail to load. Replace them with OTTL
+      conditions (traces, metrics, logs or *_conditions). Details:
+      https://docs.observeinc.com/docs/breaking-changes-and-deprecation-notices
+    examples:
+      fires:
+        - {spans: {include: {match_type: strict, services: [svc]}}}
+        - {metrics: {include: {match_type: strict, metric_names: [cpu.time]}}}
+        - {metrics: {exclude: {match_type: regexp, metric_names: ["^debug\\."]}}}
+        - {metrics: {regexp: {cacheenabled: true}}}
+        - {logs: {include: {match_type: strict, severity_texts: [ERROR]}}}
+        - {logs: {exclude: {match_type: strict, bodies: [healthz]}}}
+      quiet:
+        - {traces: {span: ['attributes["http.target"] == "/healthz"']}}
+        - {metrics: {metric: ['name == "debug.metric"']}}
+        - {logs: {log_record: ['body == "healthz"']}}
+        - {}

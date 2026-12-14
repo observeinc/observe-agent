@@ -58,8 +58,27 @@ type matchCondition struct {
 
 // upcomingChangeChecks are matches upcoming_changes.yaml can't express as conditions.
 var upcomingChangeChecks = map[string]func(cfg map[string]any) bool{
+	"filter_legacy_match":              hasLegacyFilterConfig,
 	"prometheus_resource_to_telemetry": hasPrometheusResourceToTelemetry,
 	"server_tls_ca_file":               hasServerTLSCAWithoutClientCA,
+}
+
+// hasLegacyFilterConfig reports whether a filter processor uses the legacy spans,
+// metrics.{include,exclude,regexp}, or logs.{include,exclude} match options removed in v0.167.0.
+func hasLegacyFilterConfig(cfg map[string]any) bool {
+	for _, path := range [][]string{
+		{"spans"},
+		{"metrics", "include"},
+		{"metrics", "exclude"},
+		{"metrics", "regexp"},
+		{"logs", "include"},
+		{"logs", "exclude"},
+	} {
+		if raw, ok := lookupPath(cfg, path); ok && raw != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // hasPrometheusResourceToTelemetry reports whether a prometheus exporter sets a non-empty
