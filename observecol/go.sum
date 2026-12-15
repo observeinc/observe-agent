@@ -841,6 +841,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsampling
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor v0.165.1/go.mod h1:1fBh2by/0+aq90kCQYo2sNgvWu9sr4X5jrouXAf43UY=
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.165.1 h1:ki95O0pJQaJATi3SVUnv/+koKdCMOZG8wwZnLLryA1Q=
 github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.165.1/go.mod h1:EtexJmMsHdu1KNlf3T1yU5ilTtdLbOCsxbv7Hne/hCM=
+github.com/open-telemetry/opentelemetry-collector-contrib/receiver/apachereceiver v0.165.1 h1:pDmCyREsPlaLJV1cpb4udl62tDkU356Rl6ogdHZlnZ4=
+github.com/open-telemetry/opentelemetry-collector-contrib/receiver/apachereceiver v0.165.1/go.mod h1:1iXdpUrI/sF8PWwUA3l97hBDCkev/4HuhrsSY5s1aCc=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awsecscontainermetricsreceiver v0.165.1 h1:ajwAlGx5dnPEVvBbVI0suOCqLgDaUoPCQnWwJnm5iNY=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awsecscontainermetricsreceiver v0.165.1/go.mod h1:V20gANWmEGIwFOGPGY8rOqj6lmriazRmX6GzEqSXK3Q=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awss3receiver v0.165.1 h1:L4UQfeb72T1saWZ35zV8ImG5a3Qf39++vQn1tBIU96I=
