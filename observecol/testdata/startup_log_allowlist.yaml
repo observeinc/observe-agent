@@ -15,13 +15,13 @@ allowlist:
     reason: >-
       The bundled internal telemetry config still sets service.telemetry.resource
       as an inline map; moving it to resource.attributes is pending.
-    until: 2.21.0
-  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics|cgroupruntime|windowseventlog)" alias is deprecated'
+    until: 2.22.0
+  - pattern: '"(otlphttp|filelog|filestats|hostmetrics|spanmetrics|cgroupruntime|windowseventlog|resourcedetection|deltatocumulative|metricstransform|prometheusremotewrite)" alias is deprecated'
     reason: >-
       The bundled configs still use deprecated component type aliases. Renaming
       the bundled components changes the IDs that user overrides merge against,
       so it waits for the converter that maps the legacy IDs.
-    until: 2.21.0
+    until: 2.22.0
   - pattern: 'No `root_path` config set when running in docker environment'
     reason: >-
       The Linux host config sets no hostmetrics root_path, so the filesystem
@@ -35,3 +35,9 @@ allowlist:
     reason: >-
       The integration suite enables fleet heartbeats, and its test token may not
       write them: the collection endpoint answers 403.
+  - pattern: 'resource_to_telemetry_conversion is deprecated; use resource_constant_labels instead'
+    reason: >-
+      The bundled prometheusremotewrite exporter config still sets
+      resource_to_telemetry_conversion; moving it to resource_constant_labels is
+      pending.
+    until: 2.22.0
