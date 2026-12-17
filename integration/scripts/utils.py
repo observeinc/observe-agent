@@ -1,7 +1,9 @@
-from typing import Any, Dict
+from typing import Any, Callable, Dict, List, Tuple
 from socket import error as socket_error
 from collections import defaultdict
 
+import json
+import yaml
 from fabric import Connection, Result
 from paramiko.ssh_exception import (
     AuthenticationException,
@@ -13,6 +15,22 @@ import os
 import re
 import sys
 import time
+
+# The reviewed lines the agent may log at startup; TestStartupLogGuard applies the same file.
+STARTUP_ALLOWLIST = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..",
+    "..",
+    "observecol",
+    "testdata",
+    "startup_log_allowlist.yaml",
+)
+# The collector's last startup line, logged once every component has started.
+READY_LINE = "Everything is ready. Begin running and processing data."
+_CONSOLE_LEVEL = re.compile(r"^\d{4}-\d{2}-\d{2}T\S*\t(\w+)\t")
+_MENTIONS_LEVEL = re.compile(r"\b(warn|warning|error|fatal|panic)\b", re.IGNORECASE)
+_PROBLEM_LEVELS = {"warn", "error", "dpanic", "panic", "fatal"}
+_VERSION_CORE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 def die(message: str) -> None:
@@ -410,3 +428,93 @@ def get_docker_container(remote_host: Host) -> str:
         )
     # Only one snapshot running; return the ID from the first line.
     return running[0].split()[0]
+
+
+def parse_version(version: str) -> Tuple[int, int, int]:
+    """Returns the major, minor and patch numbers of a version such as v2.19.2 or
+    2.19.2-SNAPSHOT-abc123."""
+    match = _VERSION_CORE.search(version)
+    if not match:
+        raise ValueError(f"{version!r} is not a version")
+    return tuple(int(n) for n in match.groups())
+
+
+def load_startup_allowlist(path: str = STARTUP_ALLOWLIST) -> List[dict]:
+    with open(path) as f:
+        entries = yaml.safe_load(f)["allowlist"]
+    for entry in entries:
+        if not entry.get("pattern") or not str(entry.get("reason", "")).strip():
+            raise ValueError(f"allowlist entry {entry} needs a pattern and a reason")
+        entry["re"] = re.compile(entry["pattern"])
+        if entry.get("until"):
+            parse_version(str(entry["until"]))
+    return entries
+
+
+def is_problem_line(line: str) -> bool:
+    """Whether a log line is a warning or worse. A line without a level, such as a plain
+    stderr print, counts when it mentions one; an indented line continues a stack trace."""
+    match = _CONSOLE_LEVEL.match(line)
+    if match:
+        return match.group(1).lower() in _PROBLEM_LEVELS
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        entry = None
+    if isinstance(entry, dict) and entry.get("level"):
+        return str(entry["level"]).lower() in _PROBLEM_LEVELS
+    return not line.startswith(("\t", " ")) and bool(_MENTIONS_LEVEL.search(line))
+
+
+def startup_lines(log: str) -> Tuple[List[str], bool]:
+    """Returns the lines up to and including the ready line, and whether it was found."""
+    lines = log.replace("\r\n", "\n").split("\n")
+    for i, line in enumerate(lines):
+        if READY_LINE in line:
+            return lines[: i + 1], True
+    return lines, False
+
+
+def check_startup_lines(lines: List[str], allowlist: List[dict], version: str) -> List[str]:
+    """Returns each problem line that no entry allows, and each entry whose until the version
+    under development has reached: the next minor release after version, so an entry fails
+    while its release is prepared rather than after it ships."""
+    problems = []
+    major, minor, _ = parse_version(version)
+    developing = (major, minor + 1, 0)
+    for entry in allowlist:
+        until = entry.get("until")
+        if until and developing >= parse_version(str(until)):
+            problems.append(
+                f"allowlist entry {entry['pattern']!r} expires at {until}, and the next release "
+                f"after {version} is {major}.{minor + 1}.0: fix the cause and remove the entry"
+            )
+    for line in lines:
+        if is_problem_line(line) and not any(e["re"].search(line) for e in allowlist):
+            problems.append("unexpected startup line: " + line)
+    return problems
+
+
+def check_startup_log(fetch_log: Callable[[], str], version: str) -> None:
+    """Fetches the log of the agent's latest start until it holds the ready line, then dies
+    on each warning or error before it that the startup allowlist does not cover."""
+    try:
+        parse_version(version)
+    except ValueError:
+        die(f"❌ Could not read the agent version for the startup log guard: {version}")
+    log = ""
+    for _ in range(10):
+        log = fetch_log()
+        lines, ready = startup_lines(log)
+        if ready:
+            break
+        time.sleep(3)
+    else:
+        die(f"❌ The log of this agent start has no {READY_LINE!r} line:\n{log}")
+    problems = check_startup_lines(lines, load_startup_allowlist(), version)
+    if problems:
+        die(
+            "❌ Startup log guard: fix the cause, or add a reviewed entry (pattern, reason, "
+            "until) to observecol/testdata/startup_log_allowlist.yaml\n" + "\n".join(problems)
+        )
+    print(f"✅ No unexpected warnings or errors in {len(lines)} startup log lines")
