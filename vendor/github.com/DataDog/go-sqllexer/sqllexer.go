@@ -258,21 +258,35 @@ func (s *Lexer) matchAt(match []rune) bool {
 func (s *Lexer) scanNumberWithLeadingSign() *Token {
 	s.start = s.cursor
 	ch := s.next() // consume the leading sign
-	return s.scanDecimalNumber(ch)
+	// A signed literal does not use the legacy leading-zero octal form.
+	return s.scanNumberic(ch, false)
 }
 
 func (s *Lexer) scanNumber(ch rune) *Token {
 	s.start = s.cursor
-	return s.scanNumberic(ch)
+	return s.scanNumberic(ch, true)
 }
 
-func (s *Lexer) scanNumberic(ch rune) *Token {
-	s.start = s.cursor
+// scanNumberic scans the literal that starts with ch. The cursor is on that
+// digit. Callers set s.start; a leading sign sits before the cursor and stays
+// part of the token. legacyOctal selects the unsigned 0[0-7]+ form.
+func (s *Lexer) scanNumberic(ch rune, legacyOctal bool) *Token {
 	if ch == '0' {
 		nextCh := s.lookAhead(1)
 		if nextCh == 'x' || nextCh == 'X' {
 			return s.scanHexNumber()
-		} else if nextCh >= '0' && nextCh <= '7' {
+		} else if nextCh == 'b' || nextCh == 'B' {
+			// MySQL and PostgreSQL 16+ binary literal, e.g. 0b1010.
+			// PostgreSQL also accepts a separator before the first digit, e.g. 0b_10.
+			if d := s.lookAhead(2); isBinaryDigit(d) || (d == '_' && isBinaryDigit(s.lookAhead(3))) {
+				return s.scanBinaryNumber()
+			}
+		} else if nextCh == 'o' || nextCh == 'O' {
+			// PostgreSQL 16+ octal literal, e.g. 0o755.
+			if d := s.lookAhead(2); isOctalDigit(d) || (d == '_' && isOctalDigit(s.lookAhead(3))) {
+				return s.scanPrefixedOctalNumber()
+			}
+		} else if legacyOctal && isOctalDigit(nextCh) {
 			return s.scanOctalNumber()
 		}
 	}
@@ -282,8 +296,8 @@ func (s *Lexer) scanNumberic(ch rune) *Token {
 }
 
 func (s *Lexer) scanDecimalNumber(ch rune) *Token {
-	// scan digits
-	for isDigit(ch) || ch == '.' || isExpontent(ch) {
+	// scan digits, including separators between them (1_000)
+	for isDigit(ch) || ch == '.' || isExpontent(ch) || (ch == '_' && isDigit(s.lookAhead(1))) {
 		if isExpontent(ch) {
 			ch = s.next()
 			if isLeadingSign(ch) {
@@ -299,7 +313,27 @@ func (s *Lexer) scanDecimalNumber(ch rune) *Token {
 func (s *Lexer) scanHexNumber() *Token {
 	ch := s.nextBy(2) // consume 0x or 0X
 
-	for isDigit(ch) || ('a' <= ch && ch <= 'f') || ('A' <= ch && ch <= 'F') {
+	for isHexDigit(ch) || (ch == '_' && isHexDigit(s.lookAhead(1))) {
+		ch = s.next()
+	}
+	return s.emit(NUMBER)
+}
+
+func (s *Lexer) scanBinaryNumber() *Token {
+	// 0, the prefix, and the first digit or separator are already validated.
+	ch := s.nextBy(3)
+
+	for isBinaryDigit(ch) || (ch == '_' && isBinaryDigit(s.lookAhead(1))) {
+		ch = s.next()
+	}
+	return s.emit(NUMBER)
+}
+
+func (s *Lexer) scanPrefixedOctalNumber() *Token {
+	// 0, the prefix, and the first digit or separator are already validated.
+	ch := s.nextBy(3)
+
+	for isOctalDigit(ch) || (ch == '_' && isOctalDigit(s.lookAhead(1))) {
 		ch = s.next()
 	}
 	return s.emit(NUMBER)
@@ -308,7 +342,7 @@ func (s *Lexer) scanHexNumber() *Token {
 func (s *Lexer) scanOctalNumber() *Token {
 	ch := s.nextBy(2) // consume the leading 0 and number
 
-	for '0' <= ch && ch <= '7' {
+	for isOctalDigit(ch) || (ch == '_' && isOctalDigit(s.lookAhead(1))) {
 		ch = s.next()
 	}
 	return s.emit(NUMBER)
@@ -389,6 +423,59 @@ func (s *Lexer) hasPostgresEscapeStringPrefix() bool {
 	return !isLetter(prev) && !isDigit(prev)
 }
 
+// isOracleQuotedStringStart reports whether the word just scanned is the q or
+// nq prefix of an Oracle alternative quoted string such as q'[it's]'. The
+// cursor is at the quote. Oracle accepts any delimiter except space, tab and
+// return.
+func (s *Lexer) isOracleQuotedStringStart() bool {
+	word := s.src[s.start:s.cursor]
+	if !strings.EqualFold(word, "q") && !strings.EqualFold(word, "nq") {
+		return false
+	}
+	switch s.lookAhead(1) {
+	case 0, ' ', '\t', '\n', '\r':
+		return false
+	}
+	return true
+}
+
+// scanOracleQuotedString scans the rest of an Oracle alternative quoted string
+// after its prefix. The literal ends at the closing delimiter followed by a
+// quote, so quotes inside it do not end the string.
+func (s *Lexer) scanOracleQuotedString() *Token {
+	delimiter := s.next() // consume the opening quote
+	closingDelimiter := delimiter
+	switch delimiter {
+	case '[':
+		closingDelimiter = ']'
+	case '{':
+		closingDelimiter = '}'
+	case '<':
+		closingDelimiter = '>'
+	case '(':
+		closingDelimiter = ')'
+	}
+	s.cursor += utf8.RuneLen(delimiter) // consume the opening delimiter
+	body := s.cursor
+	// The literal can only end at a quote, and a quote byte never appears
+	// inside a multi-byte character, so jump from quote to quote.
+	for search := body; search < len(s.src); {
+		i := strings.IndexByte(s.src[search:], '\'')
+		if i < 0 {
+			break
+		}
+		quote := search + i
+		if r, size := utf8.DecodeLastRuneInString(s.src[body:quote]); size > 0 && r == closingDelimiter {
+			s.cursor = quote + 1 // consume the closing delimiter and quote
+			return s.emit(STRING)
+		}
+		search = quote + 1
+	}
+	// The query was truncated before the closing delimiter.
+	s.cursor = len(s.src)
+	return s.emit(INCOMPLETE_STRING)
+}
+
 func (s *Lexer) scanIdentifier(ch rune) *Token {
 	s.start = s.cursor
 	node := keywordRoot
@@ -396,10 +483,7 @@ func (s *Lexer) scanIdentifier(ch rune) *Token {
 
 	// If first character is Unicode, skip trie lookup
 	if ch > 127 {
-		for isIdentifier(ch) {
-			s.hasDigits = s.hasDigits || isDigit(ch)
-			ch = s.nextBy(utf8.RuneLen(ch))
-		}
+		s.scanIdentifierRest(ch)
 		if s.start == s.cursor {
 			return s.scanUnknown()
 		}
@@ -449,10 +533,7 @@ func (s *Lexer) scanIdentifier(ch rune) *Token {
 	}
 
 	// Continue scanning identifier if no keyword match
-	for isIdentifier(ch) {
-		s.hasDigits = s.hasDigits || isDigit(ch)
-		ch = s.nextBy(utf8.RuneLen(ch))
-	}
+	ch = s.scanIdentifierRest(ch)
 
 	if s.start == s.cursor {
 		return s.scanUnknown()
@@ -461,10 +542,50 @@ func (s *Lexer) scanIdentifier(ch rune) *Token {
 	if ch == '(' {
 		return s.emit(FUNCTION)
 	}
+	if ch == '\'' && s.config.DBMS == DBMSOracle && s.isOracleQuotedStringStart() {
+		return s.scanOracleQuotedString()
+	}
 	if s.config.DBMS == DBMSMySQL {
 		return s.checkForSpacesInIdentifier(IDENT)
 	}
 	return s.emit(IDENT)
+}
+
+// scanIdentifierRest consumes identifier characters starting at ch, the rune at
+// the cursor, and returns the first rune that is not part of the identifier.
+// Outside MySQL, a double quote right after a dot opens a quoted component,
+// e.g. schema."table-name", which may contain any character.
+func (s *Lexer) scanIdentifierRest(ch rune) rune {
+	for {
+		for isUnquotedIdentifier(ch) {
+			s.hasDigits = s.hasDigits || isDigit(ch)
+			ch = s.nextBy(utf8.RuneLen(ch))
+		}
+		if ch != '"' {
+			return ch
+		}
+		if s.cursor > 0 && s.src[s.cursor-1] == '.' && s.config.DBMS != DBMSMySQL && s.skipQuotedIdentifierPart() {
+			ch = s.peek()
+		} else {
+			ch = s.next()
+		}
+	}
+}
+
+// skipQuotedIdentifierPart advances past the "..." part that starts at the
+// cursor. An unterminated part, e.g. from a truncated query, is left alone.
+func (s *Lexer) skipQuotedIdentifierPart() bool {
+	hasDigits := false
+	for i := s.cursor + 1; i < len(s.src); i++ {
+		c := s.src[i]
+		if c == '"' {
+			s.cursor = i + 1
+			s.hasDigits = s.hasDigits || hasDigits
+			return true
+		}
+		hasDigits = hasDigits || ('0' <= c && c <= '9')
+	}
+	return false
 }
 
 func (s *Lexer) scanDoubleQuotedIdentifier(delimiter rune) *Token {
@@ -520,9 +641,15 @@ func (s *Lexer) scanDoubleQuotedIdentifierComponent(delimiter rune, joinQualifie
 		_, size := utf8.DecodeRuneInString(s.src[s.cursor:])
 		ch = s.nextBy(size)
 	}
-	s.next() // consume the closing quote (ASCII)
+
+	ch = s.next() // consume the closing quote (ASCII)
 	if joinQualified && s.config.DBMS == DBMSMySQL {
 		return s.checkForSpacesInIdentifier(QUOTED_IDENT)
+	}
+	if joinQualified && ch == '.' {
+		// continue through unquoted components, e.g. "schema".table
+		s.isSimpleIdentifier = false
+		s.scanIdentifierRest(ch)
 	}
 	return s.emit(QUOTED_IDENT)
 }
@@ -783,25 +910,35 @@ func (s *Lexer) scanDollarQuotedString() *Token {
 	ch := s.next() // consume the dollar sign
 	tagStart := s.cursor
 
-	for s.cursor < len(s.src) && ch != '$' {
-		ch = s.next()
+	// The tag follows the rules of an unquoted identifier, minus the dollar sign.
+	for isAlphaNumeric(ch) {
+		ch = s.nextBy(utf8.RuneLen(ch))
+	}
+	if ch != '$' {
+		// This is not a dollar quoted string, e.g. a Snowflake $variable or a
+		// MySQL identifier that starts with $. Scan only the $ word so the
+		// rest of the query is still lexed, and its literals obfuscated.
+		s.cursor = s.start
+		if isLetter(s.lookAhead(1)) {
+			return s.scanIdentifier('$')
+		}
+		return s.scanUnknown()
 	}
 	s.next()                            // consume the closing dollar sign of the tag
 	tag := s.src[tagStart-1 : s.cursor] // include the opening and closing dollar sign e.g. $tag$
-	tagRune := []rune(tag)
-	tagLen := len(tagRune)
 
-	for s.cursor < len(s.src) {
-		if s.matchAt(tagRune) {
-			s.nextBy(tagLen) // consume the closing tag
-			if tag == "$func$" {
-				return s.emit(DOLLAR_QUOTED_FUNCTION)
-			}
-			return s.emit(DOLLAR_QUOTED_STRING)
+	// The tag may contain multi-byte characters, so look for it as a byte string.
+	if i := strings.Index(s.src[s.cursor:], tag); i >= 0 {
+		s.cursor += i + len(tag) // consume the closing tag
+		if tag == "$func$" {
+			return s.emit(DOLLAR_QUOTED_FUNCTION)
 		}
-		s.next()
+		return s.emit(DOLLAR_QUOTED_STRING)
 	}
-	return s.emit(ERROR)
+	s.cursor = len(s.src)
+	// If we get here, we hit EOF before finding the closing tag, e.g. the
+	// query was truncated. Emit it as an incomplete string so it is obfuscated.
+	return s.emit(INCOMPLETE_STRING)
 }
 
 func (s *Lexer) scanPositionalParameter() *Token {
