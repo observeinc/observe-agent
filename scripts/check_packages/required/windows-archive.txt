@@ -1,0 +1,3 @@
+# Files at the top of the Windows zip archive.
+observe-agent.exe
+observe-agent.yaml

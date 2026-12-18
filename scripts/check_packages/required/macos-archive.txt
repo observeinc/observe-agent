@@ -1,0 +1,3 @@
+# Files at the top of the macOS zip archive.
+observe-agent
+observe-agent.plist
