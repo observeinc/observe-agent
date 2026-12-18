@@ -21,7 +21,7 @@ concurrency:
 env:
   LABEL: release-candidate
   # Keep in step with the e2e-helm-kind job's uses: line.
-  HELM_CHARTS_REF: 8a52a8f7cf2f884066062d0edcd21427104a421a
+  HELM_CHARTS_REF: 48c25739ed3f9359df2ca0e637a38a18edbfa134
 
 # An explicit bash runs with pipefail; GitHub's default bash does not.
 defaults:
@@ -444,7 +444,7 @@ jobs:
     if: needs.decide.outputs.run_suite == 'true'
     permissions:
       contents: read
-    uses: observeinc/helm-charts/.github/workflows/tests-integration.yaml@8a52a8f7cf2f884066062d0edcd21427104a421a
+    uses: observeinc/helm-charts/.github/workflows/tests-integration.yaml@48c25739ed3f9359df2ca0e637a38a18edbfa134
     with:
       agent_image_repository: observeinc/observe-agent
       agent_image_tag: candidate
