@@ -373,6 +373,18 @@ func isDigit(ch rune) bool {
 	return ch >= '0' && ch <= '9'
 }
 
+func isBinaryDigit(ch rune) bool {
+	return ch == '0' || ch == '1'
+}
+
+func isOctalDigit(ch rune) bool {
+	return ch >= '0' && ch <= '7'
+}
+
+func isHexDigit(ch rune) bool {
+	return isDigit(ch) || ('a' <= ch && ch <= 'f') || ('A' <= ch && ch <= 'F')
+}
+
 // isLeadingDigit checks if a rune is + or -
 func isLeadingSign(ch rune) bool {
 	return ch == '+' || ch == '-'
@@ -450,7 +462,13 @@ func isEOF(ch rune) bool {
 
 // isIdentifier checks if a rune is an identifier
 func isIdentifier(ch rune) bool {
-	return ch == '"' || ch == '.' || ch == '?' || ch == '$' || ch == '#' || ch == '/' || ch == '@' || ch == '!' || isLetter(ch) || isDigit(ch)
+	return ch == '"' || isUnquotedIdentifier(ch)
+}
+
+// isUnquotedIdentifier checks if a rune is an identifier character other than
+// a double quote
+func isUnquotedIdentifier(ch rune) bool {
+	return ch == '.' || ch == '?' || ch == '$' || ch == '#' || ch == '/' || ch == '@' || ch == '!' || isLetter(ch) || isDigit(ch)
 }
 
 // isValueToken checks if a token is a value token

@@ -23,10 +23,20 @@ import (
 
 	"github.com/SAP/go-hdb/driver/compress"
 	"github.com/SAP/go-hdb/driver/dial"
+	"github.com/SAP/go-hdb/driver/gss"
 	p "github.com/SAP/go-hdb/driver/internal/protocol"
 	"github.com/SAP/go-hdb/driver/internal/protocol/auth"
 	"github.com/SAP/go-hdb/driver/unicode/cesu8"
 	"golang.org/x/text/transform"
+)
+
+// Authentication method flags for ConnectorConfig.AuthMethods.
+const (
+	AuthBasic = 1 << iota // SCRAMSHA256 and SCRAMPBKDF2SHA256
+	AuthLDAP              // LDAP
+	AuthX509              // client certificate
+	AuthJWT               // JSON web token
+	AuthGSS               // Kerberos via GSS-API
 )
 
 // ConnectorConfig default values.
@@ -65,26 +75,53 @@ const (
 
 var defaultTCPKeepAliveConfig = net.KeepAliveConfig{Enable: true}
 
-// ConnectorConfig holds the static connector configuration. A ConnectorConfig may be
-// freely mutated until it is handed to NewConfigConnector,
-// which validates and deep-copies it: later mutations affect
-// nothing. Start from NewConnectorConfig, which fills in defaults;
+// ConnectorConfig holds the static connector configuration. NewConfigConnector
+// validates and copies it. The struct, SessionVariables map, and ClientCert and
+// ClientKey byte slices are copied. TLSConfig is shallow-cloned using
+// [tls.Config.Clone]. Nested TLS configuration data, including certificate pools
+// and slices, remains shared and must remain immutable after handoff; copy that
+// data explicitly before modifying it. Callbacks and interface-valued resources
+// remain shared. These copying rules also apply to [Connector.Config].
+//
+// Start from NewConnectorConfig, which fills in defaults;
 // a hand-built ConnectorConfig must set every required field (validate
 // rejects nil function/interface fields and out-of-range numbers).
 type ConnectorConfig struct {
 	// Endpoint.
-	Host         string
+	Host string
+	// DatabaseName routes the connection through the SAP HANA system
+	// database for tenant lookup. When set, Connect dials Host, issues a
+	// DBCONNECTINFO request to resolve the named tenant's actual host:port,
+	// and connects there instead. Leave empty when Host already points at
+	// the tenant's port directly.
 	DatabaseName string
 
-	// Authentication. Password doubles as external-ticket carrier
-	// when Username is empty (hdbcli parity: ticket prefix selects
-	// the method); Token is the explicit JWT door. Refresh callbacks
-	// may run concurrently when shared across Connectors.
+	// Authentication. HANA selects the auth method from the set the client
+	// offers. Basic and LDAP are offered only when Password != ""; X509
+	// only when cert+key (bytes or files) are set; JWT only when Token != "".
+	// AuthMethods further restricts this offered set.
+	// Refresh callbacks are invoked only after a real auth failure, so the
+	// corresponding credential must be non-empty before the first connect.
+	//
+	// Password doubles as external-ticket carrier when Username is empty
+	// (hdbcli parity: ticket prefix selects the method); Token is the
+	// explicit JWT door. Refresh callbacks may run concurrently when shared
+	// across Connectors.
+	//
+	// When ClientCertFile/ClientKeyFile are set and RefreshClientCert is
+	// nil, the files are re-read automatically on each auth failure.
 	Username        string
 	Password        string
 	RefreshPassword func() (password string, ok bool)
 	Token           string
 	RefreshToken    func() (token string, ok bool)
+	// GSS returns the Kerberos initiator for GSS-API authentication, offered
+	// when the AuthGSS method flag is set. It is called once per connection,
+	// so each connection gets its own GSS security context. nil disables GSS.
+	GSS func() (gss.Initiator, error)
+	// AuthMethods is a bitset of the Auth* flags that filters which of the
+	// methods above are offered. The zero value offers all of them.
+	AuthMethods int
 
 	// PBKDF2 iteration-count bounds for SCRAMPBKDF2SHA256
 	// authentication. The server supplies the rounds count during
@@ -113,7 +150,7 @@ type ConnectorConfig struct {
 	RefreshClientCert func() (clientCert, clientKey []byte, ok bool) // explicit refresh override, nil unless set
 
 	// Network.
-	DialTimeout  time.Duration // budgets establishment (dial + TLS handshake); zero disables
+	DialTimeout  time.Duration // budgets TCP dialing and TLS handshake separately; zero adds no deadline
 	ReadTimeout  time.Duration // budgets socket reads; zero disables deadlines
 	WriteTimeout time.Duration // budgets socket writes; zero disables deadlines
 	// CancelTimeout budgets the synchronous CANCEL plus victim drain;
@@ -129,8 +166,9 @@ type ConnectorConfig struct {
 	PingInterval       time.Duration
 	TCPKeepAlive       time.Duration       // see net.Dialer: zero uses the net default (15s), negative disables
 	TCPKeepAliveConfig net.KeepAliveConfig // see net.Dialer
-	TLSConfig          *tls.Config
-	Dialer             dial.Dialer // required; NewConnectorConfig provides the default dialer
+	// TLSConfig is shallow-cloned; see ConnectorConfig for sharing rules.
+	TLSConfig *tls.Config
+	Dialer    dial.Dialer // required; NewConnectorConfig provides the default dialer
 
 	// Session.
 	DefaultSchema string
@@ -258,10 +296,7 @@ func NewConnectorConfig() *ConnectorConfig {
 	}
 }
 
-// clone returns a deep copy of c: mutable references (TLSConfig,
-// SessionVariables, cert bytes) are copied so no state leaks between
-// generations, callers, or the connector. Stateless handles (Logger,
-// Dialer, Compressor, callbacks) stay shared by design.
+// clone copies cfg according to the sharing rules documented in ConnectorConfig.
 func (cfg *ConnectorConfig) clone() *ConnectorConfig {
 	cp := *cfg
 	cp.TLSConfig = cfg.TLSConfig.Clone()
@@ -404,11 +439,9 @@ func (c *connAttrs) dialContext(ctx context.Context, host string) (net.Conn, err
 	return c.dialer.DialContext(ctx, host, dial.DialerOptions{Timeout: c.dialTimeout, TCPKeepAlive: c.tcpKeepAlive, TCPKeepAliveConfig: c.tcpKeepAliveConfig})
 }
 
-// newConnAttrs builds the session view off one immutable configuration
-// generation. Maps and TLS config are shared by reference, not re-cloned:
-// cfg is already a deep-copied, immutable generation (see clone) and
-// downstream code only reads it (tls.Client documents tls.Config reuse
-// as safe), so sharing is sound across generations.
+// newConnAttrs builds the session view from one configuration generation.
+// Maps and TLS config are shared by reference. The driver treats configuration
+// data as read-only; callers must follow ConnectorConfig's sharing rules.
 func newConnAttrs(cfg *ConnectorConfig) *connAttrs {
 	return &connAttrs{
 		dialTimeout:        cfg.DialTimeout,
@@ -467,10 +500,10 @@ type Connector struct {
 
 	mu sync.RWMutex // guards updateCfg (deprecated setters) and auth mutation
 
-	// cfg is the authoritative configuration, deep-copied at
-	// construction into an immutable generation. Deprecated setters
-	// replace the generation copy-on-write (see updateCfg); all other
-	// readers load the pointer lock-free.
+	// cfg is the authoritative configuration, copied at construction according
+	// to ConnectorConfig's sharing rules. Deprecated setters replace the
+	// generation copy-on-write (see updateCfg); all other readers load the
+	// pointer lock-free.
 	cfg atomic.Pointer[ConnectorConfig]
 
 	hasCookie      atomic.Bool
@@ -487,11 +520,11 @@ type Connector struct {
 }
 
 // newConnector returns a Connector with wiring (routing, lifecycle,
-// metrics) holding a deep copy of cfg. It performs no validation and
-// no I/O and cannot fail; callers pass NewConnectorConfig defaults
-// (NewConnector), validated configs (NewConfigConnector) or
-// defaults-based configs whose inputs cannot fail validation
-// (legacy wrappers).
+// metrics) holding a copy of cfg following ConnectorConfig's sharing rules.
+// It performs no validation or I/O and cannot fail. Callers pass
+// NewConnectorConfig defaults (NewConnector), validated configs
+// (NewConfigConnector), or defaults-based configs whose inputs cannot fail
+// validation (legacy wrappers).
 func newConnector(cfg *ConnectorConfig) *Connector {
 	c := &Connector{
 		_routing: new(routing),
@@ -511,8 +544,9 @@ func (c *Connector) config() *ConnectorConfig { return c.cfg.Load() }
 func (c *Connector) connAttrs() *connAttrs { return newConnAttrs(c.config()) }
 
 // NewConfigConnector validates cfg and returns a Connector holding
-// a deep copy of it. Invalid values are returned as error, never
-// silently clamped. The X509 identity is established like the legacy
+// a copy following the sharing rules documented in [ConnectorConfig].
+// Invalid values are returned as error, never silently clamped.
+// The X509 identity is established like the legacy
 // constructors: files are read first when set, else static bytes;
 // file read and key errors fail fast here, never on first connect.
 func NewConfigConnector(cfg *ConnectorConfig) (*Connector, error) {
@@ -595,7 +629,10 @@ func (c *Connector) connect(ctx context.Context, host string) (driver.Conn, bool
 	c.cbmu.Lock() // synchronize refresh calls
 	defer c.cbmu.Unlock()
 	for {
-		authHnd := c.authHnd()
+		authHnd, err := c.authHnd()
+		if err != nil {
+			return nil, false, err
+		}
 
 		conn, connErr := newConn(ctx, host, c.metrics, c._routing, attrs, c.lifecycle)
 		if connErr != nil {
@@ -679,10 +716,11 @@ func (c *Connector) clone() *Connector {
 	return nc
 }
 
-// Config returns a deep copy of the connector's user configuration for
+// Config returns a copy of the connector's user configuration for
 // derive-tweak-construct cycles: construction input plus deprecated
-// setter mutations. Runtime-refreshed credentials stay connector-local;
-// derives inherit the refresh callbacks and re-acquire on first use.
+// setter mutations. The sharing rules documented in [ConnectorConfig] apply.
+// Runtime-refreshed credentials stay connector-local; derives inherit the
+// refresh callbacks and re-acquire on first use.
 func (c *Connector) Config() ConnectorConfig {
 	return *c.config().clone()
 }
@@ -701,34 +739,66 @@ func (c *Connector) cookieAuth() *p.AuthHnd {
 	return auth
 }
 
-func (c *Connector) authHnd() *p.AuthHnd {
+// isAuthSet reports whether method flag is offered: a zero AuthMethods
+// offers all methods, otherwise the flag must be set.
+func (cfg *ConnectorConfig) isAuthSet(flag int) bool {
+	return cfg.AuthMethods == 0 || cfg.AuthMethods&flag != 0
+}
+
+func (c *Connector) authHnd() (*p.AuthHnd, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
 	cfg := c.config()
 	authHnd := p.NewAuthHnd(cfg.Username) // use username as logonname
-	if c._certKey != nil {
+	added := false
+	if cfg.isAuthSet(AuthX509) && c._certKey != nil {
 		authHnd.AddX509(c._certKey)
+		added = true
 	}
-	if c._token != "" {
-		authHnd.AddJWT(c._token)
+	if cfg.isAuthSet(AuthGSS) && cfg.GSS != nil {
+		initiator, err := cfg.GSS()
+		if err != nil {
+			return nil, err
+		}
+		if initiator == nil {
+			return nil, errors.New("gss: nil initiator")
+		}
+		authHnd.AddGSS(initiator)
+		added = true
 	}
-	// mimic standard drivers and use password as token if user is empty
-	if c._token == "" && cfg.Username == "" && isJWTToken(c._password) {
-		authHnd.AddJWT(c._password)
+	if cfg.isAuthSet(AuthJWT) {
+		if c._token != "" {
+			authHnd.AddJWT(c._token)
+			added = true
+		}
+		// mimic standard drivers and use password as token if user is empty
+		if c._token == "" && cfg.Username == "" && isJWTToken(c._password) {
+			authHnd.AddJWT(c._password)
+			added = true
+		}
 	}
 	if c._password != "" {
-		// rounds bounds validated to fit uint32 by validate.
-		authHnd.AddBasic(cfg.Username, c._password, uint32(cfg.MinPBKDF2Rounds), uint32(cfg.MaxPBKDF2Rounds)) //nolint:gosec // bounds checked in validate
+		if cfg.isAuthSet(AuthBasic) {
+			// rounds bounds validated to fit uint32 by validate.
+			authHnd.AddBasic(cfg.Username, c._password, uint32(cfg.MinPBKDF2Rounds), uint32(cfg.MaxPBKDF2Rounds)) //nolint:gosec // bounds checked in validate
+			added = true
+		}
 		// LDAP does not authenticate the server and sends the password
 		// encrypted to a server-supplied key, so offer it only over
 		// verified TLS unless explicitly allowed.
-		verifiedTLS := cfg.TLSConfig != nil && !cfg.TLSConfig.InsecureSkipVerify
-		if verifiedTLS || cfg.AllowLDAPWithoutVerifiedTLS {
-			authHnd.AddLDAP(cfg.Username, c._password)
+		if cfg.isAuthSet(AuthLDAP) {
+			verifiedTLS := cfg.TLSConfig != nil && !cfg.TLSConfig.InsecureSkipVerify
+			if verifiedTLS || cfg.AllowLDAPWithoutVerifiedTLS {
+				authHnd.AddLDAP(cfg.Username, c._password)
+				added = true
+			}
 		}
 	}
-	return authHnd
+	if !added {
+		return nil, errors.New("no authentication method offered")
+	}
+	return authHnd, nil
 }
 
 func (c *Connector) refresh() (bool, error) {
