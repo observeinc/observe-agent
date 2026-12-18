@@ -177,6 +177,32 @@ run "test_start" {
 }
 
 
+run "test_lifecycle" {
+  module {
+    source  = "observeinc/collection/aws//modules/testing/exec"
+    version = "2.9.0"
+  }
+
+  variables {
+    command = "python3 ./scripts/test_lifecycle.py"
+    env_vars = {
+      HOST              = run.setup_ec2.private_ip
+      SSH_PROXY_COMMAND = run.setup_ec2.ssh_proxy_command
+      USER              = run.setup_ec2.user_name
+      KEY_FILENAME      = run.setup_ec2.private_key_path
+      PASSWORD          = run.setup_ec2.password
+      MACHINE_NAME      = run.setup_ec2.machine_name
+      MACHINE_CONFIG    = run.setup_ec2.machine_config
+    }
+  }
+
+  assert {
+    condition     = output.error == ""
+    error_message = "Error in Lifecycle Test"
+  }
+}
+
+
 run "test_diagnose" {
   module {
     source  = "observeinc/collection/aws//modules/testing/exec"
