@@ -110,12 +110,12 @@ otelcol_exporter_sent_metric_points_total{exporter="prometheusremotewrite/observ
 # HELP otelcol_exporter_sent_spans_total Number of spans successfully sent to destination. [alpha]
 # TYPE otelcol_exporter_sent_spans_total counter
 otelcol_exporter_sent_spans_total{exporter="otlphttp/observetracing",otel_scope_name="go.opentelemetry.io/collector/exporter/exporterhelper",otel_scope_version=""} 6670
-# HELP otelcol_fileconsumer_open_files_ratio Number of open files
-# TYPE otelcol_fileconsumer_open_files_ratio gauge
-otelcol_fileconsumer_open_files_ratio{otel_scope_name="github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/fileconsumer",otel_scope_version=""} 15
-# HELP otelcol_fileconsumer_reading_files_ratio Number of open files that are being read
-# TYPE otelcol_fileconsumer_reading_files_ratio gauge
-otelcol_fileconsumer_reading_files_ratio{otel_scope_name="github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/fileconsumer",otel_scope_version=""} 0
+# HELP otelcol_fileconsumer_open_files Number of open files
+# TYPE otelcol_fileconsumer_open_files gauge
+otelcol_fileconsumer_open_files{otel_scope_name="github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/fileconsumer",otel_scope_version=""} 15
+# HELP otelcol_fileconsumer_reading_files Number of open files that are being read
+# TYPE otelcol_fileconsumer_reading_files gauge
+otelcol_fileconsumer_reading_files{otel_scope_name="github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/fileconsumer",otel_scope_version=""} 0
 # HELP otelcol_process_cpu_seconds_total Total CPU user and system time in seconds [alpha]
 # TYPE otelcol_process_cpu_seconds_total counter
 otelcol_process_cpu_seconds_total{otel_scope_name="go.opentelemetry.io/collector/service",otel_scope_version=""} 33.56488133333333
