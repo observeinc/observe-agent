@@ -111,9 +111,14 @@ OpenTelemetry Astronomy Shop demo with its telemetry pointed at the agent's
 forwarder, and `scripts/nightly_sample_app/verify.sh` checks that:
 
 - every agent container runs the image under test, not the chart's pinned one,
-  and none restarted;
-- the agent's own counters show the demo's logs, metrics and spans received and
-  sent to Observe, with none refused and none failed.
+  and none restarts at any point during the check;
+- the forwarder's OTLP receiver, the only door for the demo's telemetry, accepted
+  logs, metrics and spans, and the forwarder's Observe exporters sent them;
+- no agent pod refused or failed to send any data. These counters only grow, so
+  the first non-zero value fails the run at once and names the counter.
+
+A failed run prints the cluster's pods, events and agent logs. The job summary
+names the image by its digest and the version it reports.
 
 This is the check that the release process otherwise asks a person to do by
 hand after a nightly: run the demo against the nightly image and look for its

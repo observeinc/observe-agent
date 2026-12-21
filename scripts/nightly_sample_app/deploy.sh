@@ -63,6 +63,11 @@ cluster:
     name: nightly-ci
 EOF
 
+# A fresh Helm knows no repositories, and dependency build fails on one it does not know.
+for repository in $(yq -r '.dependencies[].repository' "$chart/Chart.yaml" | sort -u); do
+  helm repo add "$(sed 's|^[a-z]*://||; s|[^A-Za-z0-9]|-|g' <<< "$repository")" "$repository" --force-update >/dev/null
+done
+
 echo "Installing the agent chart with $AGENT_IMAGE_REPOSITORY:$AGENT_IMAGE_TAG"
 helm dependency build "$chart"
 helm upgrade --install "$release" "$chart" \

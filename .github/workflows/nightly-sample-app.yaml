@@ -33,7 +33,8 @@ env:
   IMAGE_REPOSITORY: 723346149663.dkr.ecr.us-west-2.amazonaws.com/observe-agent
   # Keep in step with HELM_CHARTS_REF in release-candidate.yaml.
   HELM_CHARTS_REF: 48c25739ed3f9359df2ca0e637a38a18edbfa134
-  CLUSTER_NAME: nightly-sample-app
+  # The kind cluster's name. deploy.sh reads CLUSTER_NAME as the name of the data in Observe.
+  KIND_CLUSTER_NAME: nightly-sample-app
 
 # An explicit bash runs with pipefail; GitHub's default bash does not.
 defaults:
@@ -74,11 +75,10 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      # dev-nightly moves with every nightly, and a queued run starts after a later one has pushed. The
+      # digest and the version the image reports identify the image this run tests, which the
+      # triggering run's commit may not.
       - name: Pull the nightly image
-        env:
-          # A branch name is not safe to put in a script, so it goes through the environment.
-          NIGHTLY_BRANCH: ${{ github.event.workflow_run.head_branch || 'unknown' }}
-          NIGHTLY_SHA: ${{ github.event.workflow_run.head_sha || 'unknown' }}
         run: |
           docker pull "$IMAGE_REPOSITORY:$IMAGE_TAG"
           {
@@ -86,7 +86,7 @@ jobs:
             echo
             echo "- \`$IMAGE_REPOSITORY:$IMAGE_TAG\`"
             echo "- digest \`$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE_REPOSITORY:$IMAGE_TAG")\`"
-            echo "- nightly run of branch \`$NIGHTLY_BRANCH\` at \`$NIGHTLY_SHA\`"
+            echo "- $(docker run --rm "$IMAGE_REPOSITORY:$IMAGE_TAG" version | head -1)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Helm
@@ -95,10 +95,10 @@ jobs:
       - name: Create a kind cluster
         uses: helm/kind-action@v1
         with:
-          cluster_name: ${{ env.CLUSTER_NAME }}
+          cluster_name: ${{ env.KIND_CLUSTER_NAME }}
 
       - name: Load the image into the cluster
-        run: kind load docker-image "$IMAGE_REPOSITORY:$IMAGE_TAG" --name "$CLUSTER_NAME"
+        run: kind load docker-image "$IMAGE_REPOSITORY:$IMAGE_TAG" --name "$KIND_CLUSTER_NAME"
 
       - name: Install the agent and the sample app
         id: install
