@@ -41,3 +41,9 @@ allowlist:
       resource_to_telemetry_conversion; moving it to resource_constant_labels is
       pending.
     until: 2.22.0
+  - pattern: 'The batch processor is deprecated\. Use exporter-level batching or the queue_batch processor'
+    reason: >-
+      The bundled configs still use the batch processor, which upstream deprecated
+      and which warns once per pipeline at startup; moving them to exporter-level
+      batching is pending.
+    until: 2.22.0

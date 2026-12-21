@@ -1989,6 +1989,10 @@ type ServerlessCache struct {
 	// The cache usage limit for the serverless cache.
 	CacheUsageLimits *CacheUsageLimits
 
+	// The connection type for the serverless cache. Must be either vpc | public . If
+	// not specified, defaults to vpc .
+	ConnectionType ConnectionType
+
 	// When the serverless cache was created.
 	CreateTime *time.Time
 
@@ -2456,9 +2460,9 @@ type SubnetOutpost struct {
 
 // A tag that can be added to an ElastiCache cluster or replication group. Tags
 // are composed of a Key/Value pair. You can use tags to categorize and track all
-// your ElastiCache resources, with the exception of global replication group. When
-// you add or remove tags on replication groups, those actions will be replicated
-// to all nodes in the replication group. A tag with a null Value is permitted.
+// your ElastiCache resources. When you add or remove tags on replication groups,
+// those actions will be replicated to all nodes in the replication group. A tag
+// with a null Value is permitted.
 type Tag struct {
 
 	// The key for the tag. May not be null.
