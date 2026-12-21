@@ -383,6 +383,42 @@ jobs:
           path: ${{ runner.temp }}/binary
           if-no-files-found: error
 
+  # The Orca container image scan of orca.yaml's orca-container-scan job, run on the candidate image
+  # instead of a separate snapshot build.
+  e2e-image-scan:
+    name: release-candidate-e2e-image-scan
+    needs: [decide, e2e-image]
+    if: needs.decide.outputs.run_suite == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # as orca.yaml's container scan
+    env:
+      PROJECT_KEY: observeinc-observe-agent
+      IMAGE: observeinc/observe-agent:candidate
+      ORCA_SECURITY_API_TOKEN: ${{ secrets.ORCA_SECURITY_API_TOKEN }}
+    steps:
+      # orca.yaml skips its scan without the token. Here a skipped scan would pass the gate, so fail.
+      - name: Require the Orca token
+        run: |
+          if [ -z "$ORCA_SECURITY_API_TOKEN" ]; then
+            echo "::error::ORCA_SECURITY_API_TOKEN is not available, so the image scan cannot run."
+            exit 1
+          fi
+      - name: Download the candidate image
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate-image
+          path: ${{ runner.temp }}/image
+      - name: Load the candidate image
+        run: docker load -i "$RUNNER_TEMP/image/observe-agent-candidate.tar"
+      - name: Run Orca Container Image Scan
+        uses: orcasecurity/shiftleft-container-image-action@v1
+        with:
+          api_token: ${{ secrets.ORCA_SECURITY_API_TOKEN }}
+          project_key: ${{ env.PROJECT_KEY }}
+          image: ${{ env.IMAGE }}
+
   # Every agent config the helm-charts agent chart renders, by default and in each example,
   # validated with the candidate's binary.
   e2e-helm-configs:
@@ -463,6 +499,7 @@ jobs:
       - static-cross-compile
       - e2e-ec2
       - e2e-image
+      - e2e-image-scan
       - e2e-helm-configs
       - e2e-helm-kind
     runs-on: ubuntu-latest
