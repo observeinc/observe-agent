@@ -1,0 +1,126 @@
+name: Nightly sample app
+
+# Runs a sample application against the nightly image. After "Release Nightly Version" pushes
+# dev-nightly to the private ECR repository that eng pulls it from, this workflow starts a kind
+# cluster, installs the helm-charts agent chart with that image in every agent workload, runs the
+# OpenTelemetry Astronomy Shop demo with its telemetry pointed at the agent, and checks that the demo's
+# logs, metrics and traces were received and sent to Observe with no failures. The data goes to the
+# tenant that the OBSERVE_URL and OBSERVE_TOKEN secrets name, under cluster name
+# observe-agent-nightly-ci. docs/release-qualification.md describes it.
+#
+# GitHub starts a workflow_run workflow from the default branch, so a change to this file only
+# takes effect there. To try a change, run it by hand with workflow_dispatch from its branch.
+on:
+  workflow_run:
+    workflows: ["Release Nightly Version"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag of the image in the private ECR repository to test"
+        required: false
+        default: dev-nightly
+
+permissions:
+  contents: read
+  id-token: write # the ECR role, through OIDC
+
+concurrency:
+  group: nightly-sample-app
+  cancel-in-progress: false
+
+env:
+  IMAGE_REPOSITORY: 723346149663.dkr.ecr.us-west-2.amazonaws.com/observe-agent
+  # Keep in step with HELM_CHARTS_REF in release-candidate.yaml.
+  HELM_CHARTS_REF: 48c25739ed3f9359df2ca0e637a38a18edbfa134
+  # The kind cluster's name. deploy.sh reads CLUSTER_NAME as the name of the data in Observe.
+  KIND_CLUSTER_NAME: nightly-sample-app
+
+# An explicit bash runs with pipefail; GitHub's default bash does not.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sample-app:
+    name: nightly-sample-app
+    # Only a nightly that released: a skipped or failed one has no new image to test.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # The demo and the agent request about 9 GB of memory, more than the default runner has to spare.
+    runs-on: ubuntu-observe-agent-8cpu
+    timeout-minutes: 45
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag || 'dev-nightly' }}
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Check out helm-charts
+        uses: actions/checkout@v5
+        with:
+          repository: observeinc/helm-charts
+          ref: ${{ env.HELM_CHARTS_REF }}
+          path: helm-charts
+          persist-credentials: false
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.GORELEASER_IAM_ROLE }}
+          role-session-name: ${{ github.run_id }}
+          aws-region: us-west-2
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # dev-nightly moves with every nightly, and a queued run starts after a later one has pushed. The
+      # digest and the version the image reports identify the image this run tests, which the
+      # triggering run's commit may not.
+      - name: Pull the nightly image
+        run: |
+          docker pull "$IMAGE_REPOSITORY:$IMAGE_TAG"
+          {
+            echo "### Image under test"
+            echo
+            echo "- \`$IMAGE_REPOSITORY:$IMAGE_TAG\`"
+            echo "- digest \`$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE_REPOSITORY:$IMAGE_TAG")\`"
+            echo "- $(docker run --rm "$IMAGE_REPOSITORY:$IMAGE_TAG" version | head -1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Create a kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ${{ env.KIND_CLUSTER_NAME }}
+
+      - name: Load the image into the cluster
+        run: kind load docker-image "$IMAGE_REPOSITORY:$IMAGE_TAG" --name "$KIND_CLUSTER_NAME"
+
+      - name: Install the agent and the sample app
+        id: install
+        env:
+          HELM_CHARTS_DIR: ${{ github.workspace }}/helm-charts
+          AGENT_IMAGE_REPOSITORY: ${{ env.IMAGE_REPOSITORY }}
+          AGENT_IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          # The image is loaded into every node, and the node cannot sign in to the private repository.
+          AGENT_IMAGE_PULL_POLICY: Never
+          OBSERVE_URL: ${{ secrets.OBSERVE_URL }}
+          OBSERVE_TOKEN: ${{ secrets.OBSERVE_TOKEN }}
+        run: scripts/nightly_sample_app/deploy.sh
+
+      - name: Check that the sample app's telemetry flows through the image
+        env:
+          AGENT_IMAGE_REPOSITORY: ${{ env.IMAGE_REPOSITORY }}
+          AGENT_IMAGE_TAG: ${{ env.IMAGE_TAG }}
+        run: scripts/nightly_sample_app/verify.sh
+
+      # verify.sh prints its own diagnostics; this covers a failed install.
+      - name: Show the cluster state after a failed install
+        if: failure() && steps.install.outcome == 'failure'
+        run: |
+          kubectl get pods --all-namespaces -o wide || true
+          kubectl get events --all-namespaces --sort-by .lastTimestamp | tail -40 || true

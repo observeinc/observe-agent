@@ -95,6 +95,43 @@ and a real failure may need a change outside this repository.
 | `release-candidate-e2e-helm-configs` | Every agent config that the [helm-charts](https://github.com/observeinc/helm-charts) agent chart renders, by default and in each example, validated with the candidate's binary. |
 | `release-candidate-e2e-helm-kind / …` | The helm-charts kind suite, with the candidate image in every agent workload. |
 
+## Nightly sample app
+
+The release-candidate suite runs on a pull request. The
+[`Nightly sample app`](../.github/workflows/nightly-sample-app.yaml) workflow
+tests the other image a release goes through, `dev-nightly`, the one that
+[`Release Nightly Version`](../.github/workflows/release-nightly.yaml) pushes to
+the private ECR repository that eng pulls from. It starts when a nightly run
+finishes successfully, or by hand with **Run workflow** (an optional
+`image_tag`, `dev-nightly` by default).
+
+It pulls the image, starts a kind cluster and installs the helm-charts agent
+chart with that image in every agent workload. It then installs the
+OpenTelemetry Astronomy Shop demo with its telemetry pointed at the agent's
+forwarder, and `scripts/nightly_sample_app/verify.sh` checks that:
+
+- every agent container runs the image under test, not the chart's pinned one,
+  and none restarts at any point during the check;
+- the forwarder's OTLP receiver, the only door for the demo's telemetry, accepted
+  logs, metrics and spans, and the forwarder's Observe exporters sent them;
+- no agent pod refused or failed to send any data. These counters only grow, so
+  the first non-zero value fails the run at once and names the counter.
+
+A failed run prints the cluster's pods, events and agent logs. The job summary
+names the image by its digest and the version it reports.
+
+This is the check that the release process otherwise asks a person to do by
+hand after a nightly: run the demo against the nightly image and look for its
+data in the tenant. The data goes to the tenant that the `OBSERVE_URL` and
+`OBSERVE_TOKEN` secrets name, with the cluster name `observe-agent-nightly-ci`,
+so a person can still open Kubernetes Explorer and APM there. The check does not
+query the tenant; a token that Observe rejects shows up as failed sends.
+
+The job needs a runner with about 10 GB of free memory: the demo asks for 6.6 GB
+and the agent for 2 GB. To run the same steps against another cluster, set the
+variables at the top of `scripts/nightly_sample_app/deploy.sh` and
+`verify.sh`, with the image already available to its nodes.
+
 ## Updating snapshots
 
 A snapshot failure prints the command that regenerates the file. Review the
