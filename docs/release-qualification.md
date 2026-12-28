@@ -82,6 +82,11 @@ The snapshots and checks they run:
   reads are still served.
 - **Startup log guard**: no warning or error at startup beyond the reviewed
   entries in `observecol/testdata/startup_log_allowlist.yaml`.
+- **Data arrival** (`TestDataArrival`): with host monitoring on and the
+  endpoint pointed at a local fake, host metrics and a log line arrive, with
+  the bearer token and the `host_name` and `os_type` labels. A config that
+  validates and starts can still export nothing. The test takes about 90
+  seconds, because CPU utilization needs two scrapes.
 
 **End-to-end jobs** need cloud infrastructure or another repository, and can
 fail on infrastructure. A person reviews these failures; a flake is re-run,
