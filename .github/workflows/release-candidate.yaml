@@ -310,6 +310,8 @@ jobs:
         run: python3 scripts/check_packages/check_package_contents.py dist --goos "$GOOS"
         env:
           GOOS: ${{ matrix.goos }}
+      - name: Check the package sizes
+        run: python3 scripts/check_packages/check_package_size.py dist
 
   e2e-ec2:
     name: release-candidate-e2e-ec2
