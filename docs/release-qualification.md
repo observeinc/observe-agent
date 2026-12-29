@@ -65,6 +65,7 @@ are fixed with a code change here.
 | `release-candidate-static-unit` | `make go-test` on Linux. Besides the unit tests, it holds the snapshots below and the startup log guard for the Linux and Docker configs. |
 | `release-candidate-static-configs-macos`, `-windows` | The same validation, snapshots and startup checks for the macOS and Windows configs. |
 | `release-candidate-static-cross-compile-<os>-<arch>` | A broken build, archive or package on any of the 7 release targets, and a deb, rpm, apk or archive that lacks a file listed in `scripts/check_packages/required/`, a maintainer script, or the binary's executable bit, and a package over its limit in `scripts/check_packages/size_limits.json`. Nothing is published. |
+| `release-candidate-static-distro-<distro>` | The candidate's amd64 deb, rpm or apk, installed with the package manager of Debian 12, Ubuntu 22.04 and 24.04, Rocky 9, Amazon Linux 2023, openSUSE Leap 15 or Alpine in a container, the binary run as the `observe-agent` user, and the package removed. A container has no systemd, so the service does not start; the image gets `sudo` and `setcap` first, because the package scripts call them. |
 
 The snapshots and checks they run:
 
